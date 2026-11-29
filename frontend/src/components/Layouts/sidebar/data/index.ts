@@ -1,4 +1,4 @@
-import { FolderOpen, LayoutList, ListChecks, Radio } from "lucide-react";
+import { FolderOpen, History, LayoutList, ListChecks, Radio } from "lucide-react";
 
 import * as Icons from "../icons";
 
@@ -19,6 +19,8 @@ export const NAV_DATA = [
 				items: [
 					{ title: "Quiz", url: "/my-library/quiz-page", icon: "/images/icons/quiz.svg" },
 					{ title: "Quest", url: "/my-library/quest-page", icon: "/images/icons/quest.svg" },
+					// Results of quizzes and quests from the previous version of Mindspear.
+					{ title: "Past results", url: "/past-results", icon: History },
 				],
 			},
 			{
@@ -52,7 +54,7 @@ export const NAV_DATA = [
 				icon: ListChecks,
 				items: [
 					{ title: "My games", url: "/fun-games", icon: LayoutList },
-					{ title: "Live sessions", url: "/fun-games/sessions", icon: Radio },
+					{ title: "Sessions", url: "/fun-games/sessions", icon: Radio },
 				],
 			},
 		],

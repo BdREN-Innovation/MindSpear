@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QRCodeCanvas } from "qrcode.react";
@@ -14,12 +14,13 @@ import {
 	Maximize2,
 	Play,
 	Square,
-	Users,
 	WifiOff,
-	X,
+	Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { JoinQrFullScreen } from "@/components/ui/JoinQr";
 import { getHostApi, toFunGamesError } from "../../../api";
+import { downloadSessionResults, type ResultsFormat } from "../../../api/download";
 import { joinUrl } from "../../../config";
 import { useHostSession } from "../../../hooks/useHostSession";
 import { useServerCountdown } from "../../../hooks/useServerCountdown";
@@ -54,31 +55,13 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 	);
 }
 
-/** Full-screen join card for a projector: big QR, code and player count. */
+/** Full-screen join card for a projector: big QR, code and player count (with Download PNG and Copy link). */
 function PresentJoin({ session, onClose }: { session: HostSessionDetail; onClose: () => void }) {
-	const url = joinUrl(session.joinCode);
-	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [onClose]);
 	return (
-		<div role="dialog" aria-modal="true" aria-label="Join screen" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-6 bg-white p-6 text-dark">
-			<button type="button" onClick={onClose} className={cn(btnSecondary, "absolute right-4 top-4")} autoFocus>
-				<X className="h-4 w-4" aria-hidden />
-				Close
-			</button>
-			<h2 className="text-center text-3xl font-bold sm:text-5xl">{session.quiz.title}</h2>
-			<div className="rounded-2xl border border-stroke bg-white p-4">
-				<QRCodeCanvas value={url} size={Math.min(440, typeof window !== "undefined" ? window.innerHeight * 0.45 : 440)} />
-			</div>
-			<p className="text-xl text-dark-4">Scan, or go to <span className="font-semibold text-dark">{url.replace(/^https?:\/\//, "").replace(/\/[^/]+$/, "/")}</span> and enter</p>
-			<p className="font-mono text-6xl font-semibold tracking-[0.2em] sm:text-8xl">{session.joinCode}</p>
-			<p className="flex items-center gap-2 text-2xl text-dark-4">
-				<Users className="h-6 w-6" aria-hidden />
-				<span className="font-mono tabular-nums">{session.participantCount}</span> joined
-			</p>
-		</div>
+		<JoinQrFullScreen
+			info={{ url: joinUrl(session.joinCode), code: session.joinCode, title: session.quiz.title, people: session.participantCount }}
+			onClose={onClose}
+		/>
 	);
 }
 
@@ -98,7 +81,7 @@ function JoinPanel({ session, onPresent }: { session: HostSessionDetail; onPrese
 				<CopyButton value={url} label="Copy link" />
 				<button type="button" onClick={onPresent} className={cn(btnSecondary, "h-9 px-3")}>
 					<Maximize2 className="h-4 w-4" aria-hidden />
-					Show full screen
+					QR code
 				</button>
 			</div>
 		</section>
@@ -323,6 +306,7 @@ export function SessionControl({ sessionId }: { sessionId: string }) {
 	const [presenting, setPresenting] = useState(false);
 	const [ending, setEnding] = useState(false);
 	const [busy, setBusy] = useState<null | "start" | "end" | "again">(null);
+	const [downloading, setDownloading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	const act = async (kind: "start" | "end") => {
@@ -338,6 +322,20 @@ export function SessionControl({ sessionId }: { sessionId: string }) {
 			setError(toFunGamesError(reason).message);
 		} finally {
 			setBusy(null);
+		}
+	};
+
+	const download = async (format: ResultsFormat) => {
+		if (!s) return;
+		setDownloading(true);
+		setError(null);
+		try {
+			const slug = s.quiz.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "fun-game";
+			await downloadSessionResults(s.id, format, `${slug}-session-${s.id}.${format}`);
+		} catch (reason) {
+			setError(toFunGamesError(reason).message);
+		} finally {
+			setDownloading(false);
 		}
 	};
 
@@ -424,6 +422,17 @@ export function SessionControl({ sessionId }: { sessionId: string }) {
 							<Square className="h-4 w-4" aria-hidden />
 							End session…
 						</button>
+					) : null}
+					{s.status === "finished" ? (
+						<>
+							<button type="button" onClick={() => void download("xlsx")} disabled={downloading} className={btnSecondary} title="Summary and the full leaderboard">
+								{downloading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+								Download Excel
+							</button>
+							<button type="button" onClick={() => void download("csv")} disabled={downloading} className={btnSecondary}>
+								CSV
+							</button>
+						</>
 					) : null}
 					{s.status === "finished" ? (
 						<button type="button" onClick={hostAgain} disabled={!!busy} className={btnPrimary}>

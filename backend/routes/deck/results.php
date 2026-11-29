@@ -15,6 +15,9 @@ DeckRoutes::authoring(function () {
         Route::get('{deck}/sessions', [SessionResultsController::class, 'index'])
             ->whereNumber('deck')
             ->name('decks.sessions.index');
+        Route::get('{deck}/sessions/export', [SessionResultsController::class, 'exportAll'])
+            ->whereNumber('deck')
+            ->name('decks.sessions.export');
     });
 });
 
@@ -23,6 +26,9 @@ DeckRoutes::sessions(function () {
         Route::get('{session}/results', [SessionResultsController::class, 'show'])
             ->whereNumber('session')
             ->name('results');
+        Route::get('{session}/results/report', [SessionResultsController::class, 'report'])
+            ->whereNumber('session')
+            ->name('results.report');
         Route::get('{session}/results/export', [SessionResultsController::class, 'export'])
             ->whereNumber('session')
             ->name('results.export');

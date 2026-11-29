@@ -16,7 +16,7 @@ return [
     'qa_upvote_debounce_ms' => (int) env('DECK_QA_UPVOTE_DEBOUNCE_MS', 200),
 
     // Countdown before voting opens when a slide turns get_ready on.
-    'default_get_ready_seconds' => (int) env('DECK_DEFAULT_GET_READY_SECONDS', 5),
+    'default_get_ready_seconds' => (int) env('DECK_DEFAULT_GET_READY_SECONDS', 3),
 
     /*
     | URL prefixes (under /api/v1) per product, used by App\Deck\Http\DeckRoutes.
@@ -50,7 +50,7 @@ return [
     |   (best new_rank first); participants read their own through my-answer.
     */
     'quiz' => [
-        'get_ready_seconds' => (int) env('QUIZ_DEFAULT_GET_READY_SECONDS', 5),
+        'get_ready_seconds' => (int) env('QUIZ_DEFAULT_GET_READY_SECONDS', 3),
         'scoring' => [
             'points_min' => 50,
             'points_max' => 100,

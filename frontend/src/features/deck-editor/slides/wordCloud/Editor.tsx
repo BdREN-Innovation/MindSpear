@@ -45,7 +45,7 @@ export function WordCloudEditor({ slide, onChange, errors, disabled }: EditorPro
 					{config.allow_multiple_submissions
 						? `People can come back and add words until they have sent ${maxEntries}.`
 						: `People send up to ${maxEntries} ${maxEntries === 1 ? "word" : "words"} at once.`}{" "}
-					“Allow multiple submissions” is on the Settings tab.
+					“Allow multiple submissions” is on the Options tab.
 				</p>
 				<ToggleField
 					label="Filter profanity"

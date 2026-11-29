@@ -56,8 +56,7 @@ the exporters are never public.
    MONITORING_ENV=prod
    APP_NETWORK=mindspear-prod_mindspear
    GRAFANA_ADMIN_PASSWORD=<openssl rand -hex 32>
-   GRAFANA_DOMAIN=dev.mindspear.app
-   GRAFANA_ROOT_URL=https://%(domain)s/grafana/
+   GRAFANA_ROOT_URL='https://$__env{APP_DOMAIN}/grafana/'   # APP_DOMAIN: the root .env
    GRAFANA_SERVE_FROM_SUB_PATH=true
    GRAFANA_COOKIE_SECURE=true
    POSTGRES_EXPORTER_USER=<DB_USERNAME from backend/.env.prod, or "monitoring" (below)>
@@ -109,7 +108,7 @@ Every setting has the default shown in `.env.example`, which fits the dev stack.
 | `APP_NETWORK` | `mindspear_mindspear` | The app's Docker network (prod: `mindspear-prod_mindspear`) |
 | `GRAFANA_BIND`, `GRAFANA_PORT` | `127.0.0.1`, `3200` | Where Grafana is published |
 | `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | `admin`, `admin` | First admin account (first start only) |
-| `GRAFANA_DOMAIN`, `GRAFANA_ROOT_URL`, `GRAFANA_SERVE_FROM_SUB_PATH`, `GRAFANA_COOKIE_SECURE` | `localhost`, `http://localhost:3200/`, `false`, `false` | Grafana's public address (prod: `/grafana/` on the main domain) |
+| `GRAFANA_ROOT_URL`, `GRAFANA_SERVE_FROM_SUB_PATH`, `GRAFANA_COOKIE_SECURE` | `http://localhost:3200/`, `false`, `false` | Grafana's public address (prod: `/grafana/` on the main domain) |
 | `PROM_BIND`, `PROM_PORT` | `127.0.0.1`, `9090` | Where Prometheus is published. It has no login: keep it on 127.0.0.1 |
 | `PROM_RETENTION`, `PROM_RETENTION_SIZE` | `15d`, `5GB` | History kept, whichever limit is reached first |
 | `POSTGRES_HOST`, `POSTGRES_EXPORTER_USER`, `POSTGRES_EXPORTER_PASSWORD`, `POSTGRES_EXPORTER_DB` | `postgres`, `myuser`, `mypassword`, `mindspear` | How the exporter connects |

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { toast } from "react-toastify";
-import { ArrowLeft, Clock, Download, RefreshCw, Users } from "lucide-react";
+import { ArrowLeft, Clock, RefreshCw, Users } from "lucide-react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { toDeckApiError } from "@/features/deck/api/errors";
@@ -13,6 +13,8 @@ import type { DeckProduct, PresenterRunView } from "@/features/deck/types";
 import { getSlideType } from "@/features/deck-editor/slideRegistry";
 import { sessionResultsApiFor, type SessionResults } from "../api";
 import { RunResultStage, responsesOf } from "../components/RunResultStage";
+import { LiveSessionPanel } from "@/features/live-sessions/LiveSessionPanel";
+import { DownloadMenu, type DownloadChoice } from "../components/DownloadMenu";
 import { SessionStatusPill } from "../components/SessionStatusPill";
 import { fileSlug, formatDateTime, plural, sessionDuration } from "../format";
 
@@ -151,11 +153,16 @@ export function SessionResultsView({ product, deckId, sessionId }: { product: De
 		return () => controller.abort();
 	}, [load]);
 
-	const download = async () => {
+	const download = async (choice: DownloadChoice) => {
 		if (!results) return;
+		if (choice === "pdf") {
+			window.open(copy.sessionReportHref(deckId, sessionId), "_blank", "noopener");
+			return;
+		}
 		setDownloading(true);
 		try {
-			await sessionResultsApiFor(product).downloadCsv(sessionId, `${fileSlug(results.session.deck_title || copy.noun)}-session-${sessionId}.csv`);
+			const name = `${fileSlug(results.session.deck_title || copy.noun)}-session-${sessionId}.${choice}`;
+			await sessionResultsApiFor(product).download(sessionId, choice, name);
 		} catch {
 			toast.error("The download failed. Please try again.");
 		} finally {
@@ -249,16 +256,18 @@ export function SessionResultsView({ product, deckId, sessionId }: { product: De
 							<RefreshCw className="h-4 w-4" aria-hidden /> Refresh
 						</Button>
 					)}
-					<Button variant="outline" size="lg" onClick={download} loading={downloading} className="min-h-11">
-						<Download className="h-4 w-4" aria-hidden /> Download CSV
-					</Button>
+					<DownloadMenu busy={downloading} onSelect={(choice) => void download(choice)} />
 				</div>
 			</header>
 
 			{live && (
-				<p role="status" className="rounded-lg bg-urgent-bg px-4 py-3 text-sm text-urgent-text dark:bg-urgent/20 dark:text-white">
-					This session is still live. Refresh for the latest answers.
-				</p>
+				<LiveSessionPanel
+					product={product}
+					deckId={deckId}
+					title={session.deck_title || ""}
+					session={{ id: session.id, join_code: session.join_code, started_at: session.started_at, participant_count: participants.filter((p) => !p.left).length }}
+					onEnded={() => void load()}
+				/>
 			)}
 			{error && (
 				<p role="alert" className="rounded-lg border border-red-light-3 bg-red-light-5 px-4 py-3 text-sm text-[#B42318]">

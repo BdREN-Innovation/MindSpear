@@ -24,7 +24,7 @@ const INSPECTOR_COLLAPSED_KEY = "deck-editor:inspector-collapsed";
 // The quiz / quest editor (Quest plan §5.1 / §5.3): header, slide rail, canvas,
 // inspector. Product-parameterised: /quests/[id]/edit and /quizzes/[id]/edit
 // share it; the product picks the API (/quests or /quizzes), the slide
-// types the picker offers, the Settings tab fields (quiz scoring) and copy.
+// types the picker offers, the Options tab fields (quiz scoring) and copy.
 
 export interface EditorShellProps {
 	deckId: string;

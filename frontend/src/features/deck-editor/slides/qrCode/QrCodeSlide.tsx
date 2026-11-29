@@ -75,7 +75,7 @@ export function QrCodePresenter({ run, theme, mode, session }: PresenterProps<"q
 
 	return (
 		<ContentStage theme={theme}>
-			<div className="flex min-h-0 w-full flex-1 items-center justify-center gap-[6cqw]" style={{ fontSize: "clamp(12px, 2.5cqw, 72px)" }}>
+			<div className="flex min-h-0 w-full flex-1 items-center justify-center gap-[4cqw]" style={{ fontSize: "clamp(12px, 2.5cqw, 72px)" }}>
 				{showCode ? (
 					<div className="flex min-w-0 flex-col items-start gap-[0.9em] text-left">
 						<h1 className="m-0 font-bold leading-tight [overflow-wrap:anywhere]" style={{ fontSize: contentSize("stage", "title") }}>
@@ -111,8 +111,9 @@ export function QrCodePresenter({ run, theme, mode, session }: PresenterProps<"q
 						</h1>
 					) : null}
 					{/* White tile whatever the theme: phone scanners need dark-on-light contrast.
-					    Sized in cqw only: the stage is always 16:9 (≈ 48cqw of usable height). */}
-					<div className="rounded-[0.5em] bg-white p-[0.5em] shadow-sm" style={{ width: showCode ? "36cqw" : "33cqw" }}>
+					    Sized in cqw only: the stage is always 16:9 (≈ 48cqw of usable height), so as big as fits:
+					    beside the code 44cqw, under the title 40cqw. Big enough to scan from the back of a room. */}
+					<div className="rounded-[0.5em] bg-white p-[0.4em] shadow-sm" style={{ width: showCode ? "44cqw" : "40cqw" }}>
 						<QRCodeSVG
 							value={qrValue}
 							size={512}

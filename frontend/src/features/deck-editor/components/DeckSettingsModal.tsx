@@ -16,7 +16,7 @@ import { productCopy } from "@/features/deck/productCopy";
 // visibility (private / public in Discover), saved on its own. The timer
 // defaults only seed slides added later; existing slides keep their own.
 // Quiz decks have no Q&A slides, so the Q&A order is Quest-only; their
-// get-ready countdown defaults to 5 s (resolveDeckSettings(…, 'quiz')).
+// get-ready countdown defaults to 3 s (resolveDeckSettings(…, 'quiz')).
 
 export interface DeckSettingsModalProps {
 	open: boolean;

@@ -112,7 +112,7 @@ it('snapshots scoring and the quiz Get ready default at session start', function
 
     // (JSONB keeps its own key order: compare as maps.)
     expect($pick->config_snapshot['scoring'])->toEqual(['points_min' => 50, 'points_max' => 100, 'speed_bonus_enabled' => true, 'time_limit_seconds' => 20])
-        ->and($pick->get_ready_seconds)->toBe(5)
+        ->and($pick->get_ready_seconds)->toBe(3)
         ->and($multi->config_snapshot['scoring'])->toEqual(['points_min' => 10, 'points_max' => 500, 'speed_bonus_enabled' => false, 'time_limit_seconds' => null])
         ->and($multi->get_ready_seconds)->toBeNull()
         ->and($wheel->time_limit_seconds)->toBe(5)
@@ -142,7 +142,7 @@ it('runs waiting → get_ready → voting → reveal and refuses illegal transit
 
     qapiAdvance($host, $sessionId, ['action' => 'start_voting'])->assertOk()
         ->assertJsonPath('data.current_run.state', 'get_ready')
-        ->assertJsonPath('data.duration_seconds', 5);
+        ->assertJsonPath('data.duration_seconds', 3);
     qapiSubmit($sessionId, $run->id, $people[0]['token'], ['option_id' => qsessOptionIds($run)['Paris']])
         ->assertConflict()->assertJsonPath('data.reason', 'not_voting');
     qapiAdvance($host, $sessionId, ['action' => 'reveal'])->assertConflict()->assertJsonPath('data.state', 'get_ready');

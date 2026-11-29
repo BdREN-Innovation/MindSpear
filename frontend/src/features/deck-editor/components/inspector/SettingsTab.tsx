@@ -136,7 +136,7 @@ export function SettingsTab({ slide, deck, product = deck.product, errors, onPat
 					}
 					checked={getReady > 0}
 					error={errors?.get_ready_seconds}
-					onChange={(on) => save({ get_ready_seconds: on ? (deckGetReady > 0 ? deckGetReady : 5) : 0 })}
+					onChange={(on) => save({ get_ready_seconds: on ? (deckGetReady > 0 ? deckGetReady : 3) : 0 })}
 				/>
 				{getReady > 0 ? (
 					<SelectField<number>

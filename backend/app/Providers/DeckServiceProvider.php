@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Deck\Broadcasts\DeckBroadcaster;
 use App\Deck\Legacy\ConvertLegacyDecks;
+use App\Deck\Console\EndIdleSessions;
 use App\Deck\Broadcasts\DeckChannels;
 use App\Deck\Http\DeckValidation;
 use App\Deck\Http\Middleware\ResolveDeckParticipant;
@@ -65,8 +66,8 @@ class DeckServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(database_path('migrations/Deck'));
 
         if ($this->app->runningInConsole()) {
-            // One-time copy of legacy v1 quizzes and quests into decks.
-            $this->commands([ConvertLegacyDecks::class]);
+            // One-time copy of legacy v1 quizzes and quests into decks; ending abandoned live sessions.
+            $this->commands([ConvertLegacyDecks::class, EndIdleSessions::class]);
         }
 
         // Private host channel (DeckChannels::hostChannel): the session's host only.

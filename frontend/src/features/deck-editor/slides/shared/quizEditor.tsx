@@ -14,7 +14,7 @@ import { optionIsCorrect } from "./quizLabels";
 // the pick types (optimistic, one PATCH per changed option), a debounced
 // option label input for editors that lay options out themselves (match
 // pairs), and the inline notices. Scoring fields (points, speed bonus) live
-// in the editor shell's Settings tab, not here.
+// in the editor shell's Options tab, not here.
 
 /* ------------------------------------------------------------------ */
 /* Correct-answer marking                                              */

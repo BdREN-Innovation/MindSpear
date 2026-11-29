@@ -569,3 +569,30 @@ it('validates questions per player', function () {
     $this->patchJson("/api/v1/fun-games/host/games/{$game->id}", ['questionsPerPlayer' => null])->assertOk();
     $this->postJson("/api/v1/fun-games/host/games/{$game->id}/publish")->assertOk();
 });
+
+it('downloads a finished game\'s results as Excel or CSV, only for its host', function () {
+    $session = fgHostSession($this, fgGame(fgUser(), 'total', 3));
+    $p = fgJoin($this, $session, 'Mid', 'mid@example.com');
+    fgStart($this, $session);
+    fgAnswer($this, $session, $p, fgCurrent($this, $session, $p)['question']['id'], 'a');
+
+    $host = $session->game->user;
+    Sanctum::actingAs($host);
+    $this->get("/api/v1/fun-games/host/sessions/{$session->id}/export")->assertStatus(409); // still running
+
+    $this->postJson("/api/v1/fun-games/host/sessions/{$session->id}/end")->assertOk();
+    Sanctum::actingAs($host);
+
+    $xlsx = $this->get("/api/v1/fun-games/host/sessions/{$session->id}/export?format=xlsx")->assertOk();
+    $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($xlsx->baseResponse->getFile()->getPathname());
+    expect($book->getSheetNames())->toBe(['Summary', 'Leaderboard'])
+        ->and($book->getSheetByName('Summary')->getCell('B5')->getValue())->toBe('Ended early by the host')
+        ->and($book->getSheetByName('Leaderboard')->toArray()[1])->toMatchArray([0 => 1, 1 => 'Mid', 2 => 'mid@example.com', 4 => 1, 6 => 2]);
+
+    $csv = $this->get("/api/v1/fun-games/host/sessions/{$session->id}/export")->assertOk();
+    expect($csv->headers->get('content-type'))->toContain('text/csv')
+        ->and($csv->streamedContent())->toContain('Rank,Name,Email,Score');
+
+    Sanctum::actingAs(fgUser());
+    $this->get("/api/v1/fun-games/host/sessions/{$session->id}/export")->assertNotFound();
+});

@@ -9,6 +9,7 @@ import {
 	CalendarClock,
 	ChevronRight,
 	Clock,
+	Download,
 	Globe,
 	History,
 	LayoutGrid,
@@ -31,15 +32,23 @@ import { getDeckTheme } from "@/features/deck/theme";
 import type { DeckProduct, DeckSummary } from "@/features/deck/types";
 import { ThemeSwatch } from "@/features/deck-editor/components/inspector/DesignTab";
 import type { LegacySessionSummary } from "@/features/legacy-results/api";
+import { LiveSessionPanel } from "@/features/live-sessions/LiveSessionPanel";
 import { sessionResultsApiFor, type DeckSessions, type DeckSessionSummary, type LegacySessionGroup } from "../api";
 import { SessionStatusPill } from "../components/SessionStatusPill";
-import { STATUS_LABEL, formatDateTime, plural, sessionDuration } from "../format";
+import { STATUS_LABEL, fileSlug, formatDateTime, plural, sessionDuration } from "../format";
 
 // My Library > a quiz / quest: the deck (edit, present, delete) and every
 // session hosted from it, each opening its results. Sessions of the previous
 // version's quiz this deck was converted from follow, opening /past-results.
 
 type View = "table" | "grid";
+type StatusFilter = "all" | "live" | "ended";
+
+const FILTERS: { value: StatusFilter; label: string }[] = [
+	{ value: "all", label: "All" },
+	{ value: "live", label: "Live" },
+	{ value: "ended", label: "Ended" },
+];
 
 const VIEW_KEY = "mindspear.deck-sessions.view";
 
@@ -158,7 +167,17 @@ function DeckHeader({ deck, copy, onDelete, deleting }: { deck: DeckSummary; cop
 /* Sessions                                                            */
 /* ------------------------------------------------------------------ */
 
-function SessionsTable({ sessions, href }: { sessions: DeckSessionSummary[]; href(session: DeckSessionSummary): string }) {
+function SessionsTable({
+	sessions,
+	href,
+	onDownload,
+	downloadingId,
+}: {
+	sessions: DeckSessionSummary[];
+	href(session: DeckSessionSummary): string;
+	onDownload(session: DeckSessionSummary): void;
+	downloadingId: number | null;
+}) {
 	return (
 		<div className="overflow-x-auto rounded-xl border border-stroke bg-white dark:border-stroke-dark dark:bg-gray-dark">
 			<table className="w-full text-left text-sm">
@@ -179,6 +198,9 @@ function SessionsTable({ sessions, href }: { sessions: DeckSessionSummary[]; hre
 						</th>
 						<th scope="col" className="hidden p-3 text-right font-medium md:table-cell">
 							Answers
+						</th>
+						<th scope="col" className="w-11 p-3">
+							<span className="sr-only">Download</span>
 						</th>
 						<th scope="col" className="w-10 p-3">
 							<span className="sr-only">Open</span>
@@ -203,6 +225,18 @@ function SessionsTable({ sessions, href }: { sessions: DeckSessionSummary[]; hre
 							<td className="hidden p-3 text-dark-5 dark:text-dark-6 sm:table-cell">{sessionDuration(session)}</td>
 							<td className="p-3 text-right tabular-nums text-dark dark:text-white">{session.participant_count}</td>
 							<td className="hidden p-3 text-right tabular-nums text-dark dark:text-white md:table-cell">{session.answer_count}</td>
+							<td className="p-0 text-right">
+								<button
+									type="button"
+									onClick={() => onDownload(session)}
+									disabled={downloadingId === session.id}
+									aria-label={`Download the results of ${sessionDate(session)} (Excel)`}
+									title="Download results (Excel)"
+									className={cn("inline-flex h-11 w-11 items-center justify-center rounded-md text-dark-5 hover:text-primary-700 disabled:animate-pulse", focusRing)}
+								>
+									<Download className="h-4 w-4" aria-hidden />
+								</button>
+							</td>
 							<td className="p-0 text-right">
 								{/* The date link is the keyboard stop; this one is a bigger pointer target. */}
 								<Link href={href(session)} tabIndex={-1} aria-hidden className="inline-flex h-11 w-11 items-center justify-center text-dark-5 hover:text-primary-700">
@@ -349,8 +383,11 @@ export function DeckSessionsView({ product, deckId }: { product: DeckProduct; de
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null);
 	const [query, setQuery] = useState("");
+	const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 	const [view, setView] = useState<View>("table");
 	const [confirmDelete, setConfirmDelete] = useState(false);
+	const [downloadingId, setDownloadingId] = useState<number | null>(null);
+	const [downloadingAll, setDownloadingAll] = useState(false);
 	const [deleting, setDeleting] = useState(false);
 
 	useEffect(() => setView(readView()), []);
@@ -387,8 +424,41 @@ export function DeckSessionsView({ product, deckId }: { product: DeckProduct; de
 		return () => controller.abort();
 	}, [load]);
 
-	const sessions = useMemo(() => (data?.sessions ?? []).filter((session) => matches(session, query.trim())), [data, query]);
+	const sessions = useMemo(
+		() =>
+			(data?.sessions ?? []).filter(
+				(session) =>
+					matches(session, query.trim()) &&
+					(statusFilter === "all" || (statusFilter === "live" ? session.status === "live" : session.status !== "live"))
+			),
+		[data, query, statusFilter]
+	);
+	const liveSession = useMemo(() => data?.sessions.find((session) => session.status === "live") ?? null, [data]);
 	const href = useCallback((session: DeckSessionSummary) => copy.sessionResultsHref(deckId, session.id), [copy, deckId]);
+
+	const deckFileName = () => fileSlug(data?.deck.title || copy.noun);
+
+	const downloadSession = async (session: DeckSessionSummary) => {
+		setDownloadingId(session.id);
+		try {
+			await sessionResultsApiFor(product).download(session.id, "xlsx", `${deckFileName()}-session-${session.id}.xlsx`);
+		} catch {
+			toast.error("The download failed. Please try again.");
+		} finally {
+			setDownloadingId(null);
+		}
+	};
+
+	const downloadAll = async () => {
+		setDownloadingAll(true);
+		try {
+			await sessionResultsApiFor(product).downloadAll(deckId, `${deckFileName()}-all-sessions.xlsx`);
+		} catch {
+			toast.error("The download failed. Please try again.");
+		} finally {
+			setDownloadingAll(false);
+		}
+	};
 
 	const deleteDeck = async () => {
 		const deck = data?.deck;
@@ -448,6 +518,17 @@ export function DeckSessionsView({ product, deckId }: { product: DeckProduct; de
 				</div>
 			)}
 
+			{data && liveSession && (
+				<LiveSessionPanel
+					product={product}
+					deckId={data.deck.id}
+					session={liveSession}
+					resultsHref={href(liveSession)}
+					title={data.deck.title}
+					onEnded={() => void load()}
+				/>
+			)}
+
 			<section aria-labelledby="sessions-heading" className="space-y-3">
 				<div className="flex flex-wrap items-end justify-between gap-3">
 					<div>
@@ -459,7 +540,24 @@ export function DeckSessionsView({ product, deckId }: { product: DeckProduct; de
 						</p>
 					</div>
 					{data && data.sessions.length > 0 && (
-						<div className="flex w-full items-center gap-2 sm:w-auto">
+						<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+							<div role="group" aria-label="Show sessions" className="flex rounded-lg border border-stroke p-0.5 dark:border-stroke-dark">
+								{FILTERS.map((filter) => (
+									<button
+										key={filter.value}
+										type="button"
+										aria-pressed={statusFilter === filter.value}
+										onClick={() => setStatusFilter(filter.value)}
+										className={cn(
+											"min-h-10 rounded-md px-3 text-sm font-medium",
+											statusFilter === filter.value ? "bg-primary/15 text-dark dark:text-white" : "text-dark-5 hover:text-dark dark:text-dark-6",
+											focusRing
+										)}
+									>
+										{filter.label}
+									</button>
+								))}
+							</div>
 							<label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
 								<span className="sr-only">Search sessions</span>
 								<Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-5" aria-hidden />
@@ -472,6 +570,20 @@ export function DeckSessionsView({ product, deckId }: { product: DeckProduct; de
 								/>
 							</label>
 							<ViewToggle view={view} onChange={changeView} />
+							<button
+								type="button"
+								onClick={() => void downloadAll()}
+								disabled={downloadingAll}
+								title="Every session in one Excel file"
+								className={cn(
+									"inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-stroke bg-white px-3 text-sm font-semibold text-dark hover:bg-gray-2 disabled:opacity-60 dark:border-stroke-dark dark:bg-dark-2 dark:text-white",
+									focusRing
+								)}
+							>
+								<Download className="h-4 w-4" aria-hidden />
+								<span className="hidden sm:inline">{downloadingAll ? "Preparing…" : "Download all"}</span>
+								<span className="sr-only sm:hidden">Download all sessions (Excel)</span>
+							</button>
 						</div>
 					)}
 				</div>
@@ -506,13 +618,13 @@ export function DeckSessionsView({ product, deckId }: { product: DeckProduct; de
 					</div>
 				) : data && sessions.length === 0 ? (
 					<p className="rounded-xl border border-dashed border-stroke px-4 py-8 text-center text-sm text-dark-5 dark:border-stroke-dark dark:text-dark-6" role="status">
-						No sessions match “{query.trim()}”.
+						{query.trim() ? <>No sessions match “{query.trim()}”.</> : statusFilter === "live" ? "Nothing is live right now." : "No ended sessions yet."}
 					</p>
 				) : data ? (
 					view === "grid" ? (
 						<SessionsGrid sessions={sessions} href={href} />
 					) : (
-						<SessionsTable sessions={sessions} href={href} />
+						<SessionsTable sessions={sessions} href={href} onDownload={(session) => void downloadSession(session)} downloadingId={downloadingId} />
 					)
 				) : null}
 			</section>

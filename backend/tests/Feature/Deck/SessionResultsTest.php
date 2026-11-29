@@ -150,3 +150,95 @@ it('hides sessions and results from everyone but the host', function () {
     qapiAsGuest();
     $this->getJson(QAPI_SESSIONS . "/{$played['session_id']}/results")->assertUnauthorized();
 });
+
+/** Opens a downloaded .xlsx (the test response's file) for reading. */
+function sresWorkbook($response): \PhpOffice\PhpSpreadsheet\Spreadsheet
+{
+    $path = $response->baseResponse->getFile()->getPathname();
+
+    return \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+}
+
+it('downloads one session as an Excel workbook: summary, leaderboard, answers, question stats', function () {
+    $host = qapiOwner();
+    $played = sresPlayedQuiz($host);
+
+    qapiAsHost($host);
+    $response = $this->get(QAPI_SESSIONS . "/{$played['session_id']}/results/export?format=xlsx")->assertOk();
+    expect($response->headers->get('content-disposition'))->toContain('capitals-session-' . $played['session_id'] . '.xlsx');
+
+    $book = sresWorkbook($response);
+    expect($book->getSheetNames())->toBe(['Summary', 'Leaderboard', 'Answers', 'Question stats']);
+
+    $summary = $book->getSheetByName('Summary')->toArray();
+    expect($summary[0])->toBe(['Quiz', 'Capitals'])
+        ->and(collect($summary)->firstWhere(0, 'Participants')[1])->toEqual(3)
+        ->and(collect($summary)->firstWhere(0, 'Correct answers')[1])->toBe('50%');
+
+    $board = $book->getSheetByName('Leaderboard')->toArray();
+    expect($board[0])->toBe(['Rank', 'Name', 'Points', 'Correct', 'Answered', 'Joined', 'Left early'])
+        ->and($board[1][1])->toBe('Ada')
+        ->and($board[3][6])->toBe('Yes'); // Linus left early
+
+    $stats = $book->getSheetByName('Question stats')->toArray();
+    expect($stats[1][1])->toBe('Capital of France?')
+        ->and($stats[1][3])->toEqual(2)
+        ->and($stats[1][5])->toBe('50%')
+        ->and($stats[1][6])->toContain('Paris (1)')->toContain('Lyon (1)');
+});
+
+it('keeps a typed formula as text in the Excel download', function () {
+    $host = qapiOwner();
+    $played = sresPlayedQuiz($host);
+    DB::table('deck_participants')->where('id', $played['people'][0]['id'])->update(['display_name' => '=HYPERLINK("http://x")']);
+
+    qapiAsHost($host);
+    $book = sresWorkbook($this->get(QAPI_SESSIONS . "/{$played['session_id']}/results/export?format=xlsx")->assertOk());
+    $cell = $book->getSheetByName('Leaderboard')->getCell('B2');
+
+    expect($cell->getDataType())->not->toBe(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA)
+        ->and((string) $cell->getValue())->toStartWith("'=");
+});
+
+it('downloads every session of a quiz in one workbook, and only for its host', function () {
+    $host = qapiOwner();
+    $played = sresPlayedQuiz($host);
+    $deckId = $played['deck']['id'];
+    qapiStart($host, $deckId); // a second, still live
+
+    qapiAsHost($host);
+    $book = sresWorkbook($this->get(QAPI_AUTHOR . "/{$deckId}/sessions/export")->assertOk());
+    expect($book->getSheetNames())->toBe(['Sessions', 'Leaderboards']);
+    $sessions = $book->getSheetByName('Sessions')->toArray();
+    expect(count($sessions))->toBe(3)
+        ->and($sessions[1][2])->toBe('Live')
+        ->and($sessions[2][5])->toEqual(3);
+    expect(count($book->getSheetByName('Leaderboards')->toArray()))->toBe(4);
+
+    qapiAsHost(qapiOwner());
+    $this->get(QAPI_AUTHOR . "/{$deckId}/sessions/export")->assertNotFound();
+});
+
+it('still downloads CSV by default', function () {
+    $host = qapiOwner();
+    $played = sresPlayedQuiz($host);
+    qapiAsHost($host);
+    $response = $this->get(QAPI_SESSIONS . "/{$played['session_id']}/results/export")->assertOk();
+    expect($response->headers->get('content-type'))->toContain('text/csv');
+});
+
+it('returns the printable report with the same tables as the workbook', function () {
+    $host = qapiOwner();
+    $played = sresPlayedQuiz($host);
+    qapiAsHost($host);
+    $data = $this->getJson(QAPI_SESSIONS . "/{$played['session_id']}/results/report")->assertOk()->json('data');
+
+    expect($data['title'])->toBe('Capitals')
+        ->and($data['product'])->toBe('quiz')
+        ->and($data['people']['title'])->toBe('Leaderboard')
+        ->and($data['people']['rows'][1][1])->toBe('Ada')
+        ->and($data['stats'][1][5])->toBe('50%');
+
+    qapiAsHost(qapiOwner());
+    $this->getJson(QAPI_SESSIONS . "/{$played['session_id']}/results/report")->assertNotFound();
+});

@@ -21,6 +21,8 @@ export interface DeckProductCopy {
 	sessionsHref(deckId: number | string): string;
 	/** Results of one session of this deck. */
 	sessionResultsHref(deckId: number | string, sessionId: number | string): string;
+	/** Printable report of one session (Save as PDF). */
+	sessionReportHref(deckId: number | string, sessionId: number | string): string;
 }
 
 const sessionsHref = (product: DeckProduct) => (id: number | string) =>
@@ -41,6 +43,7 @@ const COPY: Record<DeckProduct, DeckProductCopy> = {
 		presentHref: (id) => `/quests/${encodeURIComponent(String(id))}/present`,
 		sessionsHref: sessionsHref("quest"),
 		sessionResultsHref: sessionResultsHref("quest"),
+		sessionReportHref: (id, sessionId) => `${sessionResultsHref("quest")(id, sessionId)}/report`,
 	},
 	quiz: {
 		product: "quiz",
@@ -53,6 +56,7 @@ const COPY: Record<DeckProduct, DeckProductCopy> = {
 		presentHref: (id) => `/quizzes/${encodeURIComponent(String(id))}/present`,
 		sessionsHref: sessionsHref("quiz"),
 		sessionResultsHref: sessionResultsHref("quiz"),
+		sessionReportHref: (id, sessionId) => `${sessionResultsHref("quiz")(id, sessionId)}/report`,
 	},
 };
 

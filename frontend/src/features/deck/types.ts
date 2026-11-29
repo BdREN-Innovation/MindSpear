@@ -221,8 +221,8 @@ export const QUIZ_LIMITS = {
 	defaultPointsMin: 50,
 	defaultPointsMax: 100,
 	defaultSpeedBonus: true,
-	/** Quiz decks seed get_ready_seconds 5 (settings.get_ready_seconds; 0 = off). */
-	defaultGetReadySeconds: 5,
+	/** Quiz decks seed get_ready_seconds 3 (settings.get_ready_seconds; 0 = off). */
+	defaultGetReadySeconds: 3,
 	/** time_limit_seconds a new slide is seeded with (unless the deck sets default_time_limit). */
 	defaultTimeLimitSeconds: {
 		pick_answer_single: 20,
@@ -1240,7 +1240,7 @@ export type DeckQaSort = "top" | "newest";
 export interface DeckSettings {
 	/** 5..3600 or null; seeds time_limit_seconds of NEW answer slides. */
 	default_time_limit: number | null;
-	/** 0..30; seeds get_ready_seconds of NEW answer slides (0 = no countdown). Quiz decks default to 5. */
+	/** 0..30; seeds get_ready_seconds of NEW answer slides (0 = no countdown). Quiz decks default to 3. */
 	get_ready_seconds: number;
 	/** Palette preset key (features/deck/theme.ts); slug [a-z0-9][a-z0-9_-]*, ≤ 40. */
 	theme: string;
@@ -1256,7 +1256,7 @@ export const DEFAULT_DECK_SETTINGS: DeckSettings = {
 	default_qa_sort: "top",
 };
 
-/** Per-product defaults (backend DeckSettings::defaults): a quiz deck's get_ready_seconds defaults to 5. */
+/** Per-product defaults (backend DeckSettings::defaults): a quiz deck's get_ready_seconds defaults to 3. */
 export function defaultDeckSettings(product?: DeckProduct | null): DeckSettings {
 	return product === "quiz"
 		? { ...DEFAULT_DECK_SETTINGS, get_ready_seconds: QUIZ_LIMITS.defaultGetReadySeconds }

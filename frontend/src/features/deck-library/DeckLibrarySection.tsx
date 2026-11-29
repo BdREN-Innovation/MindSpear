@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useLiveSessions } from "@/features/live-sessions/store";
 import { toast } from "react-toastify";
 import { Copy, Globe, History, Layers, Lock, MonitorPlay, Pencil, PencilLine, Plus, Trash2 } from "lucide-react";
 import { ActionsMenu, Modal } from "@/components/ui";
@@ -61,6 +62,7 @@ function slides(count: number): string {
 }
 
 function DeckCard({
+	live = false,
 	deck,
 	copy,
 	busy,
@@ -71,6 +73,8 @@ function DeckCard({
 	deck: DeckSummary;
 	copy: DeckProductCopy;
 	busy: boolean;
+	/** Set while this deck has a live session (Live badge; Present becomes Return to live). */
+	live?: boolean;
 	onRename(deck: DeckSummary): void;
 	onDuplicate(deck: DeckSummary): void;
 	onDelete(deck: DeckSummary): void;
@@ -80,7 +84,18 @@ function DeckCard({
 	// and the buttons, the ⋮ menu and the visibility icon sit above that layer so they keep their own clicks.
 	return (
 		<li className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-stroke bg-white transition hover:-translate-y-0.5 hover:border-secondary-300 hover:shadow-md dark:hover:border-secondary-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:border-stroke-dark dark:bg-gray-dark">
-			<div className="p-3">
+			<div className="relative p-3">
+				{live && (
+					<Link
+						href={copy.presentHref(deck.id)}
+						aria-label={`${deck.title} is live: return to live`}
+						title="Live now: return to live"
+						className="absolute left-5 top-5 z-10 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-red px-3 text-xs font-bold uppercase tracking-wide text-white shadow hover:bg-red-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+					>
+						<span className="h-2 w-2 animate-pulse rounded-full bg-white motion-reduce:animate-none" aria-hidden />
+						Live
+					</Link>
+				)}
 				{deck.cover?.url ? (
 					// Covers come from My Files (any host), so a plain img keeps next/image config out of it.
 					// eslint-disable-next-line @next/next/no-img-element
@@ -123,9 +138,9 @@ function DeckCard({
 								Edit
 						</Link>
 						{deck.slideCount > 0 ? (
-							<Link href={copy.presentHref(deck.id)} aria-label={`Present ${deck.title}`} className={`${actionClass} ${presentAction}`}>
+							<Link href={copy.presentHref(deck.id)} aria-label={`${live ? "Return to live" : "Present"}: ${deck.title}`} className={`${actionClass} ${presentAction}`}>
 								<MonitorPlay className="h-[1.125rem] w-[1.125rem]" aria-hidden />
-								Present
+								{live ? "Return to live" : "Present"}
 							</Link>
 						) : (
 							<button type="button" disabled aria-label="Present (add a slide first)" title="Add a slide first" className={`${actionClass} ${presentAction}`}>
@@ -150,6 +165,11 @@ function DeckCard({
 }
 
 export function DeckLibrarySection({ product }: { product: DeckProduct }) {
+	const { items: liveItems } = useLiveSessions();
+	const liveDeckIds = useMemo(
+		() => new Set(liveItems.filter((item) => item.kind === product && item.deckId !== undefined).map((item) => item.deckId as number)),
+		[liveItems, product]
+	);
 	const copy = productCopy(product);
 	const api = authoringApiFor(product);
 	const [decks, setDecks] = useState<DeckSummary[]>([]);
@@ -276,7 +296,7 @@ export function DeckLibrarySection({ product }: { product: DeckProduct }) {
 			) : (
 				<ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-busy={loading}>
 					{decks.map((deck) => (
-						<DeckCard key={deck.id} deck={deck} copy={copy} busy={busyId === deck.id} onRename={setToRename} onDuplicate={duplicate} onDelete={setToDelete} />
+						<DeckCard key={deck.id} deck={deck} copy={copy} busy={busyId === deck.id} live={liveDeckIds.has(deck.id)} onRename={setToRename} onDuplicate={duplicate} onDelete={setToDelete} />
 					))}
 				</ul>
 			)}

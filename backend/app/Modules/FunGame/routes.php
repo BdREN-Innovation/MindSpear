@@ -33,6 +33,7 @@ Route::middleware('auth:sanctum')->prefix('host')->name('fungames.host.')->group
     Route::post('games/{game}/sessions', [HostSessionController::class, 'store'])->whereNumber('game')->name('sessions.store');
     Route::get('sessions', [HostSessionController::class, 'index'])->name('sessions.index');
     Route::get('sessions/{session}', [HostSessionController::class, 'show'])->whereNumber('session')->name('sessions.show');
+    Route::get('sessions/{session}/export', [HostSessionController::class, 'export'])->whereNumber('session')->name('sessions.export');
     Route::post('sessions/{session}/start', [HostSessionController::class, 'start'])->whereNumber('session')->name('sessions.start');
     Route::post('sessions/{session}/end', [HostSessionController::class, 'end'])->whereNumber('session')->name('sessions.end');
     Route::get('sessions/{session}/leaderboard', [HostSessionController::class, 'leaderboard'])->whereNumber('session')->name('sessions.leaderboard');

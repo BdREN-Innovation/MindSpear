@@ -32,7 +32,7 @@ export function OpenEndedEditor({ slide, onChange, errors, disabled }: EditorPro
 				/>
 				<p className="-mt-2 text-xs text-dark-5 dark:text-dark-6">
 					{submissions > 1 ? `Each person can send up to ${submissions} responses.` : "Each person sends one response (they can edit it while voting is open)."}{" "}
-					Change this with “Allow multiple submissions” on the Settings tab.
+					Change this with “Allow multiple submissions” on the Options tab.
 				</p>
 				<ToggleField
 					label="Filter profanity"

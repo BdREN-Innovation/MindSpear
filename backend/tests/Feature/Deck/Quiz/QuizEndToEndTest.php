@@ -51,7 +51,7 @@ function qe2eOpen(User $host, int $sessionId, string $type): int
 
     qapiAdvance($host, $sessionId, ['action' => 'start_voting'])->assertOk()
         ->assertJsonPath('data.current_run.state', 'get_ready')
-        ->assertJsonPath('data.duration_seconds', 5);
+        ->assertJsonPath('data.duration_seconds', 3); // the default Get ready countdown
     test()->travel(5)->seconds();
     qapiHostState($host, $sessionId)->assertOk()->assertJsonPath('data.current_run.state', 'voting');
 

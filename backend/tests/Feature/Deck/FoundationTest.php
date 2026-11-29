@@ -645,5 +645,5 @@ it('reads its default list from config', function () {
         ->and(app(ProfanityFilter::class))->toBeInstanceOf(ProfanityFilter::class)
         ->and(config('deck.aggregate_debounce_ms'))->toBe(500)
         ->and(config('deck.qa_upvote_debounce_ms'))->toBe(200)
-        ->and(config('deck.default_get_ready_seconds'))->toBe(5);
+        ->and(config('deck.default_get_ready_seconds'))->toBe(3);
 });

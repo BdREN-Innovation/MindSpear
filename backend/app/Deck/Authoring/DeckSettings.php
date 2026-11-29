@@ -19,7 +19,7 @@ use App\Models\Deck\Deck;
  * other key is rejected (422 on `settings`).
  *
  * Defaults are per product (defaults()): a quiz deck's get_ready_seconds
- * defaults to config deck.quiz.get_ready_seconds (5, the Quiz "Get ready"
+ * defaults to config deck.quiz.get_ready_seconds (3, the Quiz "Get ready"
  * countdown); everything else is DEFAULTS.
  */
 final class DeckSettings

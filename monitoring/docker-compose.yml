@@ -52,11 +52,14 @@ services:
   # later, change it in the UI or with `grafana cli admin reset-admin-password`.
   grafana:
     image: grafana/grafana:12.1.1
+    # APP_DOMAIN, used by GRAFANA_ROOT_URL in prod. Absent in dev.
+    env_file:
+      - path: ../.env
+        required: false
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
-      # Prod serves it at https://mindspear.app/grafana/ (see monitoring/.env.example).
-      GF_SERVER_DOMAIN: ${GRAFANA_DOMAIN:-localhost}
+      # Prod serves it at https://<APP_DOMAIN>/grafana/ (see monitoring/.env.example).
       GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3200/}
       GF_SERVER_SERVE_FROM_SUB_PATH: ${GRAFANA_SERVE_FROM_SUB_PATH:-false}
       GF_SECURITY_COOKIE_SECURE: ${GRAFANA_COOKIE_SECURE:-false}

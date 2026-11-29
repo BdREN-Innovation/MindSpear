@@ -87,8 +87,38 @@ export interface SessionResultsApi {
 	listSessions(deckId: Id, signal?: AbortSignal): Promise<DeckSessions>;
 	/** GET /{quiz|quest}-sessions/{session}/results */
 	getResults(sessionId: Id, signal?: AbortSignal): Promise<SessionResults>;
-	/** GET .../results/export — through axios: the request needs the user's token, so a plain link wouldn't work. */
-	downloadCsv(sessionId: Id, fileName: string): Promise<void>;
+	/**
+	 * GET .../results/export (CSV) or ?format=xlsx (Excel: summary, leaderboard, answers, question stats).
+	 * Through axios: the request needs the user's token, so a plain link wouldn't work.
+	 */
+	download(sessionId: Id, format: ExportFormat, fileName: string): Promise<void>;
+	/** GET .../results/report */
+	getReport(sessionId: Id, signal?: AbortSignal): Promise<SessionReport>;
+	/** GET /{quizzes|quests}/{deck}/sessions/export: every session in one Excel workbook. */
+	downloadAll(deckId: Id, fileName: string): Promise<void>;
+}
+
+export type ExportFormat = "csv" | "xlsx";
+
+/** The printable report: the same tables as the Excel workbook (header row first). */
+export interface SessionReport {
+	title: string;
+	product: DeckProduct | null;
+	summary: [string, string | number][];
+	people: { title: string; rows: (string | number | null)[][] };
+	stats: (string | number | null)[][];
+}
+
+/** Saves a downloaded file through a temporary link. */
+function saveBlob(blob: Blob, fileName: string): void {
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = fileName;
+	document.body.appendChild(link);
+	link.click();
+	link.remove();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function createSessionResultsApi(product: DeckProduct): SessionResultsApi {
@@ -116,20 +146,29 @@ export function createSessionResultsApi(product: DeckProduct): SessionResultsApi
 				return res.data.data;
 			}),
 
-		downloadCsv: (sessionId, fileName) =>
+		getReport: (sessionId, signal) =>
+			deckRequest(async () => {
+				const res = await axiosInstance.get<ApiEnvelope<SessionReport>>(`${resultsUrl(sessionId)}/report`, { signal, timeout });
+				return res.data.data;
+			}),
+
+		download: (sessionId, format, fileName) =>
 			deckRequest(async () => {
 				const res = await axiosInstance.get<Blob>(`${resultsUrl(sessionId)}/export`, {
+					params: format === "xlsx" ? { format } : undefined,
 					responseType: "blob",
 					timeout: 60_000,
 				});
-				const url = URL.createObjectURL(res.data);
-				const link = document.createElement("a");
-				link.href = url;
-				link.download = fileName;
-				document.body.appendChild(link);
-				link.click();
-				link.remove();
-				setTimeout(() => URL.revokeObjectURL(url), 1000);
+				saveBlob(res.data, fileName);
+			}),
+
+		downloadAll: (deckId, fileName) =>
+			deckRequest(async () => {
+				const res = await axiosInstance.get<Blob>(`${authoringBase(product)}/${deckId}/sessions/export`, {
+					responseType: "blob",
+					timeout: 120_000,
+				});
+				saveBlob(res.data, fileName);
 			}),
 	};
 }

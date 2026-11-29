@@ -15,14 +15,15 @@ type Tab = "content" | "design" | "settings";
 const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
 	{ key: "content", label: "Content", icon: PencilLine },
 	{ key: "design", label: "Design", icon: Palette },
-	{ key: "settings", label: "Settings", icon: SlidersHorizontal },
+	// "Options", not "Settings": the deck's own settings (the gear in the top bar) are global.
+	{ key: "settings", label: "Options", icon: SlidersHorizontal },
 ];
 
 const railButton =
 	"flex h-11 w-11 items-center justify-center rounded-lg text-dark-5 transition hover:bg-gray-2 hover:text-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 dark:text-dark-6 dark:hover:bg-dark-2 dark:hover:text-white";
 
 export interface InspectorPanelProps {
-	/** Quiz decks get the scoring fields on the Settings tab. Default: the deck's product. */
+	/** Quiz decks get the scoring fields on the Options tab. Default: the deck's product. */
 	product?: DeckProduct;
 	deck: Deck;
 	slide: Slide | null;
@@ -40,7 +41,7 @@ export interface InspectorPanelProps {
 }
 
 /**
- * Right column: Content (type Editor) / Design (theme) / Settings (timer,
+ * Right column: Content (type Editor) / Design (theme) / Options (timer,
  * results, submissions; quiz: points). Collapsible to a rail of tab icons;
  * a tab icon opens the panel on that tab.
  */
@@ -130,9 +131,9 @@ export function InspectorPanel({
 						onClick={() => setTab(key)}
 						onKeyDown={onKeyDown}
 						className={cn(
-							"relative min-h-12 flex-1 px-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600",
+							"relative min-h-10 flex-1 px-2 text-[13px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600",
 							tab === key
-								? "text-dark after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary dark:text-white"
+								? "text-dark after:absolute after:inset-x-4 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary dark:text-white"
 								: "text-dark-5 hover:text-dark dark:text-dark-6 dark:hover:text-white"
 						)}
 					>

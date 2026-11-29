@@ -27,7 +27,7 @@ it('creates a quiz deck with a qr_code slide and the 5 s Get ready default', fun
 
     expect($deck['title'])->toBe('Untitled quiz')
         ->and($deck['product'])->toBe('quiz')
-        ->and($deck['settings']['get_ready_seconds'])->toBe(5)
+        ->and($deck['settings']['get_ready_seconds'])->toBe(3)
         ->and($deck['slides'])->toHaveCount(1)
         ->and($deck['slides'][0]['type'])->toBe('qr_code');
 
@@ -35,7 +35,7 @@ it('creates a quiz deck with a qr_code slide and the 5 s Get ready default', fun
     $this->patchJson(QAPI_AUTHOR . "/{$deck['id']}", ['settings' => ['get_ready_seconds' => 0]])
         ->assertOk()->assertJsonPath('data.deck.settings.get_ready_seconds', 0);
     $this->patchJson(QAPI_AUTHOR . "/{$deck['id']}", ['settings' => ['get_ready_seconds' => null]])
-        ->assertOk()->assertJsonPath('data.deck.settings.get_ready_seconds', 5);
+        ->assertOk()->assertJsonPath('data.deck.settings.get_ready_seconds', 3);
 
     // Lists, shows and deletes only quiz decks.
     $quest = Deck::factory()->ownedBy($host)->create();
@@ -66,7 +66,7 @@ it('seeds each quiz type with its timer, points and options, and scopes types pe
         $slide = qapiAppend($host, $deck['id'], $type);
 
         expect($slide['timeLimitSeconds'])->toBe($limit, $type)
-            ->and($slide['getReadySeconds'])->toBe($scored ? 5 : null, $type)
+            ->and($slide['getReadySeconds'])->toBe($scored ? 3 : null, $type)
             ->and($slide['pointsMin'])->toBe($scored ? 50 : null, $type)
             ->and($slide['pointsMax'])->toBe($scored ? 100 : null, $type)
             ->and($slide['speedBonusEnabled'])->toBe($scored ? true : null, $type)
@@ -272,7 +272,7 @@ it('duplicates quiz slides and decks with their points and correct answers, and 
 
     $dup = $this->postJson(QAPI_AUTHOR . "/{$deck['id']}/duplicate")->assertCreated()->json('data.deck');
     expect($dup['product'])->toBe('quiz')
-        ->and($dup['settings']['get_ready_seconds'])->toBe(5)
+        ->and($dup['settings']['get_ready_seconds'])->toBe(3)
         ->and($dup['slides'][0]['pointsMax'])->toBe(300)
         ->and($dup['slides'][0]['options'][0]['isCorrect'])->toBeTrue();
 });

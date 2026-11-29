@@ -71,7 +71,7 @@ export function SessionsList() {
 				<ArrowLeft className="h-4 w-4" aria-hidden />
 				Fun Games
 			</Link>
-			<h1 className="text-heading-6 font-bold text-dark dark:text-white">Live sessions</h1>
+			<h1 className="text-heading-6 font-bold text-dark dark:text-white">Sessions</h1>
 			{sessions.loading ? (
 				<div className={card} role="status">Loading sessions…</div>
 			) : sessions.error ? (

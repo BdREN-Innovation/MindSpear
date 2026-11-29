@@ -3,6 +3,8 @@
 namespace App\Deck\Results;
 
 use App\Deck\Http\Resources\SessionStatePresenter;
+use App\Deck\Results\Export\Sheet;
+use App\Deck\Results\Export\Workbook;
 use App\Deck\Legacy\LegacyDeckImport;
 use App\Deck\Legacy\LegacyResults;
 use App\Deck\Slides\SlideTypeRegistry;
@@ -12,6 +14,7 @@ use App\Models\Deck\DeckParticipantAnswer;
 use App\Models\Deck\DeckSession;
 use App\Models\Deck\DeckSessionSlideRun;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -160,6 +163,158 @@ class SessionResultsService
             }
             yield $row;
         }
+    }
+
+    /**
+     * One session as an Excel workbook: Summary, Leaderboard (quiz) or Participants (quest),
+     * Answers (as the CSV) and Question stats (responses, correct share, most given answers).
+     */
+    public function workbook(DeckSession $session): Workbook
+    {
+        $report = $this->report($session);
+
+        return new Workbook([
+            new Sheet('Summary', $report['summary'], header: false),
+            new Sheet($report['people']['title'], $report['people']['rows']),
+            new Sheet('Answers', iterator_to_array($this->csv($session), false)),
+            new Sheet('Question stats', $report['stats']),
+        ]);
+    }
+
+    /**
+     * The tables behind the Excel workbook and the printable report, so both show the same numbers:
+     * summary (label, value pairs), people (title + rows, header first) and question stats (header first).
+     *
+     * @return array{title: string, product: ?string, summary: list<array{0:string,1:mixed}>, people: array{title:string, rows: list<list<mixed>>}, stats: list<list<mixed>>}
+     */
+    public function report(DeckSession $session): array
+    {
+        $session->loadMissing('deck');
+        $runs = $this->answerRuns($session);
+        $participants = $this->participants($session, $runs);
+        $scored = $session->deck?->product === Deck::PRODUCT_QUIZ;
+        $answers = DeckParticipantAnswer::query()
+            ->whereIn('slide_run_id', $runs->pluck('id'))
+            ->get(['deck_participant_id', 'slide_run_id', 'answer_payload', 'is_correct']);
+
+        $noun = $scored ? 'Quiz' : 'Quest';
+        $summary = [
+            [$noun, $session->deck?->title ?: 'Untitled'],
+            ['Session', '#' . $session->id],
+            ['Status', $session->status === DeckSession::STATUS_LIVE ? 'Live (still running)' : 'Ended'],
+            ['Started', self::when($session->started_at)],
+            ['Ended', $session->ended_at ? self::when($session->ended_at) : '—'],
+            ['Duration', self::duration($session->started_at, $session->ended_at)],
+            ['Join code', $session->join_code],
+            ['Participants', count($participants)],
+            ['Questions', $runs->count()],
+            ['Answers', $answers->count()],
+        ];
+        if ($scored && $participants !== []) {
+            $summary[] = ['Average points', round(array_sum(array_column($participants, 'total_points')) / count($participants), 1)];
+            $scoredAnswers = $answers->whereNotNull('is_correct');
+            if ($scoredAnswers->isNotEmpty()) {
+                $summary[] = ['Correct answers', round(100 * $scoredAnswers->where('is_correct', true)->count() / $scoredAnswers->count()) . '%'];
+            }
+        }
+
+        $people = $scored
+            ? [['Rank', 'Name', 'Points', 'Correct', 'Answered', 'Joined', 'Left early']]
+            : [['Name', 'Answered', 'Joined', 'Left early']];
+        foreach ($participants as $p) {
+            $joined = $p['joined_at'] ? self::when(\Illuminate\Support\Carbon::parse($p['joined_at'])) : '';
+            $people[] = $scored
+                ? [$p['rank'] ?? null, $p['display_name'] ?: 'Anonymous', $p['total_points'], $p['correct'], $p['answered'], $joined, $p['left'] ? 'Yes' : '']
+                : [$p['display_name'] ?: 'Anonymous', $p['answered'], $joined, $p['left'] ? 'Yes' : ''];
+        }
+
+        $stats = [$scored
+            ? ['#', 'Question', 'Type', 'Responses', 'Correct', '% correct', 'Most given answers']
+            : ['#', 'Question', 'Type', 'Responses', 'Most given answers']];
+        $byRun = $answers->groupBy('slide_run_id');
+        foreach ($runs->values() as $i => $run) {
+            $given = $byRun[$run->id] ?? collect();
+            $top = $given
+                ->map(fn ($a) => AnswerText::format($a->answer_payload ?? [], $run->options_snapshot ?? []))
+                ->filter(fn ($text) => $text !== '')
+                ->countBy()
+                ->sortDesc()
+                ->take(5)
+                ->map(fn ($n, $text) => mb_substr((string) $text, 0, 60) . " ({$n})")
+                ->implode(' · ');
+            $row = [$i + 1, trim((string) $run->title_snapshot) ?: 'Untitled', str_replace('_', ' ', (string) $run->type_snapshot), $given->count()];
+            if ($scored) {
+                $marked = $given->whereNotNull('is_correct');
+                $correct = $marked->where('is_correct', true)->count();
+                $row[] = $marked->isEmpty() ? '—' : $correct;
+                $row[] = $marked->isEmpty() ? '—' : round(100 * $correct / $marked->count()) . '%';
+            }
+            $row[] = $top;
+            $stats[] = $row;
+        }
+
+        return [
+            'title' => $session->deck?->title ?: 'Untitled',
+            'product' => $session->deck?->product,
+            'summary' => $summary,
+            'people' => ['title' => $scored ? 'Leaderboard' : 'Participants', 'rows' => $people],
+            'stats' => $stats,
+        ];
+    }
+
+    /** Every session of a deck the host ran, as one workbook: an overview and every leaderboard. */
+    public function deckWorkbook(Deck $deck, int $hostUserId): Workbook
+    {
+        $sessions = DeckSession::query()
+            ->where('deck_id', $deck->id)
+            ->where('host_user_id', $hostUserId)
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get();
+        $scored = $deck->product === Deck::PRODUCT_QUIZ;
+
+        $overview = [['Session', 'Started', 'Status', 'Duration', 'Join code', 'Participants', 'Questions', 'Answers']];
+        $boards = [$scored
+            ? ['Session', 'Started', 'Rank', 'Name', 'Points', 'Correct', 'Answered']
+            : ['Session', 'Started', 'Name', 'Answered']];
+        foreach ($sessions as $session) {
+            $session->setRelation('deck', $deck);
+            $runs = $this->answerRuns($session);
+            $participants = $this->participants($session, $runs);
+            $started = self::when($session->started_at);
+            $overview[] = [
+                '#' . $session->id, $started,
+                $session->status === DeckSession::STATUS_LIVE ? 'Live' : 'Ended',
+                self::duration($session->started_at, $session->ended_at),
+                $session->join_code, count($participants), $runs->count(),
+                array_sum(array_column($participants, 'answered')),
+            ];
+            foreach ($participants as $p) {
+                $boards[] = $scored
+                    ? ['#' . $session->id, $started, $p['rank'] ?? null, $p['display_name'] ?: 'Anonymous', $p['total_points'], $p['correct'], $p['answered']]
+                    : ['#' . $session->id, $started, $p['display_name'] ?: 'Anonymous', $p['answered']];
+            }
+        }
+
+        return new Workbook([
+            new Sheet('Sessions', $overview),
+            new Sheet($scored ? 'Leaderboards' : 'Participants', $boards),
+        ]);
+    }
+
+    private static function when(?CarbonInterface $at): string
+    {
+        return $at ? $at->copy()->setTimezone(config('app.timezone'))->format('Y-m-d H:i') : '';
+    }
+
+    private static function duration(?CarbonInterface $start, ?CarbonInterface $end): string
+    {
+        if (! $start) {
+            return '';
+        }
+        $minutes = (int) floor($start->diffInMinutes($end ?? now(), true));
+
+        return sprintf('%d:%02d', intdiv($minutes, 60), $minutes % 60) . ($end ? '' : ' (still live)');
     }
 
     /** Runs that take answers and were reached (left `waiting`), in slide order. */

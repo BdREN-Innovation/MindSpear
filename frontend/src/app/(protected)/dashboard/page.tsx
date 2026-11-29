@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import type { RootState } from "@/stores/store";
 import StatsOverview from "@/features/dashboard/views/StatsOverview";
 import { NewDeckCard } from "@/features/deck-library/NewDeckCard";
+import { LiveNowCard } from "@/features/live-sessions/LiveNowCard";
 
 export default function Dashboard() {
 	const user = useSelector((state: RootState) => state.auth.user);
@@ -13,6 +14,8 @@ export default function Dashboard() {
 			<h3 className="mb-2 text-[2.25rem] font-bold text-[#222] dark:text-white">
 				Welcome, <span className="text-primary">{user?.full_name}</span>!
 			</h3>
+
+			<LiveNowCard />
 
 			<h4 className="w-full max-w-6xl text-xl font-semibold text-[#222] dark:text-white">Quick Actions</h4>
 

@@ -1,5 +1,7 @@
-# Production stack for https://mindspear.app, behind the nginx installed on this server
-# (deploy/nginx/mindspear.app.conf). Settings, each with a .env.prod.example template beside it:
+# Production stack, behind the nginx installed on this server (deploy/nginx/mindspear.app.conf).
+# The public domain is set once, in the root .env (read by Compose, also by monitoring/):
+#   APP_DOMAIN=mindspear.app
+# Settings, each with a .env.prod.example template beside it:
 #   backend/.env.prod    Laravel, PostgreSQL and Redis
 #   ai-server/.env.prod  the AI server
 #
@@ -103,7 +105,7 @@ services:
     restart: unless-stopped
     <<: *after-backend
 
-  # Live websockets; nginx forwards wss://mindspear.app/app/... here.
+  # Live websockets; nginx forwards wss://<APP_DOMAIN>/app/... here.
   reverb:
     logging: *logging
     <<: [*backend, *after-backend]
@@ -139,6 +141,13 @@ services:
     <<: [*backend, *after-backend]
     command: ["php", "artisan", "fun-games:tick", "--loop", "--max-runtime=3600"]
 
+  # Quizzes and quests: ends live sessions with no activity for 3 hours (a host who closed the
+  # presenter tab), checking every 10 minutes. Exits hourly and is restarted fresh.
+  deck-idle-sweeper:
+    logging: *logging
+    <<: [*backend, *after-backend]
+    command: ["php", "artisan", "deck:end-idle-sessions", "--loop", "--hours=3", "--every=600", "--max-runtime=3600"]
+
   frontend:
     logging: *logging
     image: mindspear-prod-frontend
@@ -150,11 +159,11 @@ services:
       # rebuild with `up -d --build frontend`. nginx routes /api/v1 and /ai-api, so no Next.js
       # rewrites. The Reverb key (public) must equal REVERB_APP_KEY in backend/.env.prod.
       args:
-        NEXT_PUBLIC_API_BASE_URL: https://mindspear.app/api/v1
-        NEXT_PUBLIC_APP_URL: https://mindspear.app
+        NEXT_PUBLIC_API_BASE_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env}/api/v1
+        NEXT_PUBLIC_APP_URL: https://${APP_DOMAIN}
         NEXT_PUBLIC_AI_API_URL: /ai-api
         NEXT_PUBLIC_REVERB_APP_KEY: 30c628dbab604ec2cfaa43f4018cde23
-        NEXT_PUBLIC_REVERB_HOST: mindspear.app
+        NEXT_PUBLIC_REVERB_HOST: ${APP_DOMAIN}
         NEXT_PUBLIC_REVERB_PORT: 443
         NEXT_PUBLIC_REVERB_SCHEME: https
     ports:
