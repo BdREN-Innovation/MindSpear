@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
+import type { PresenterQuizInfo } from "../types";
 import type { DeckTheme } from "@/features/deck/theme";
 import type { PickAnswerSingleAggregate, RunOption, RunState, Slide } from "@/features/deck/types";
 import { runScoring } from "@/features/deck/lib/quiz";
@@ -12,7 +13,8 @@ import { PresenterStage } from "./presenter";
 import { optionLabel, formatPercent } from "./labels";
 import { AnswerSummary, ParticipantLayout, ParticipantNotice } from "./participantKit";
 import { CorrectMarker, EditorError, EditorWarning, useCorrectMarking } from "./quizEditor";
-import { ChoiceTiles, CorrectSummary, QuizHeader, RevealBars, StageHint, StageMessage } from "./quizPresenter";
+import { ChoiceTiles, CorrectSummary, QuizHeader, RevealBars, StageHint, StageMessage, AnswersIncoming } from "./quizPresenter";
+import { BouncingDots } from "./softMotion";
 import {
 	FirstAnswerLockedIn,
 	LockedIn,
@@ -132,10 +134,13 @@ export function ChoicePresenter({
 	aggregate,
 	state,
 	theme,
+	quiz,
 }: {
 	type: ChoiceType;
 	mode: ChoiceMode;
 	title: string | null;
+	/** Live quiz info: the "answers coming in" pill while answering (none in the editor preview). */
+	quiz?: PresenterQuizInfo | null;
 	options: RunOption[];
 	/** Single and multi aggregates share the fields read here. */
 	aggregate: PickAnswerSingleAggregate | null;
@@ -149,16 +154,24 @@ export function ChoicePresenter({
 	let body: ReactNode;
 	let aside: ReactNode = null;
 	if (!revealed) {
+		const voting = state === "voting";
+		if (voting) aside = <AnswersIncoming quiz={quiz} />;
 		body = (
 			<>
 				<StageHint>
-					{state === "voting"
-						? mode === "single"
-							? "Pick one answer on your phone."
-							: "Select every correct answer on your phone."
-						: "Answer on your phone when the question starts."}
+					{voting ? (
+						mode === "single" ? (
+							"Pick one answer on your phone."
+						) : (
+							"Select every correct answer on your phone."
+						)
+					) : (
+						<span className="inline-flex items-center gap-[0.6em]">
+							Answer on your phone when the question starts <BouncingDots color="var(--deck-text-muted)" size="0.35em" />
+						</span>
+					)}
 				</StageHint>
-				<ChoiceTiles items={tiles} theme={theme} ariaLabel="Answer options" />
+				<ChoiceTiles items={tiles} theme={theme} ariaLabel="Answer options" idle={voting} />
 			</>
 		);
 	} else if (!aggregate) {

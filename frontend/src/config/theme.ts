@@ -1,14 +1,14 @@
 export const theme = {
 	colors: {
 		primary: {
-			DEFAULT: "#F79945",
+			DEFAULT: "#F69844",
 			light: "#F9B474",
 			dark: "#E07D2A",
 			50: "#FFF5EB",
 			100: "#FFE8D1",
 			200: "#FFD1A3",
 			300: "#FFBA75",
-			400: "#F79945",
+			400: "#F69844",//"#F79945",
 			500: "#E07D2A",
 			600: "#C46620",
 			700: "#A85016",

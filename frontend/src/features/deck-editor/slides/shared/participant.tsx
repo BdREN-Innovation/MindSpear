@@ -4,7 +4,9 @@
 import type { ReactNode } from "react";
 import { Check, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { haptic } from "./hooks";
+import { motion } from "framer-motion";
+import { haptic, usePrefersReducedMotion } from "./hooks";
+import { PulseRings, SOFT_SPRING } from "./softMotion";
 
 // Participant (phone) building blocks, themed by the --deck-* variables of the
 // nearest DeckThemeProvider (fallbacks keep them readable without one).
@@ -129,9 +131,10 @@ export function OptionCard({
 	hapticFeedback = true,
 	className,
 }: OptionCardProps) {
+	const reduced = usePrefersReducedMotion();
 	const letter = index !== undefined && index < 26 ? String.fromCharCode(65 + index) : index !== undefined ? String(index + 1) : null;
 	return (
-		<button
+		<motion.button
 			type="button"
 			role={mode === "single" ? "radio" : "checkbox"}
 			aria-checked={selected}
@@ -140,8 +143,13 @@ export function OptionCard({
 				if (hapticFeedback) haptic("select");
 				onSelect();
 			}}
+			// Cards slide in one after another and squish softly when tapped (still with reduced motion).
+			initial={reduced ? false : { opacity: 0, y: 14, scale: 0.97 }}
+			animate={{ opacity: 1, y: 0, scale: 1 }}
+			transition={reduced ? { duration: 0 } : { ...SOFT_SPRING, delay: (index ?? 0) * 0.06 }}
+			whileTap={reduced || disabled ? undefined : { scale: 0.96 }}
 			className={cn(
-				"flex min-h-14 w-full touch-manipulation select-none items-center gap-3 rounded-xl border-2 p-3 text-left transition motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60",
+				"flex min-h-14 w-full touch-manipulation select-none items-center gap-3 rounded-2xl border-2 p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
 				FOCUS_RING,
 				className
 			)}
@@ -157,7 +165,7 @@ export function OptionCard({
 			{letter ? (
 				<span
 					aria-hidden
-					className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold"
+					className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors"
 					style={{
 						background: selected ? "var(--deck-primary, var(--color-primary))" : "var(--deck-surface-muted, #F3F4F6)",
 						color: selected ? "var(--deck-on-primary, #111928)" : "var(--deck-text-muted, #4B5563)",
@@ -186,9 +194,13 @@ export function OptionCard({
 					color: "var(--deck-on-primary, #111928)",
 				}}
 			>
-				{selected ? <Check className="h-4 w-4" strokeWidth={3} /> : null}
+				{selected ? (
+					<motion.span initial={reduced ? false : { scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 16 }}>
+						<Check className="h-4 w-4" strokeWidth={3} />
+					</motion.span>
+				) : null}
 			</span>
-		</button>
+		</motion.button>
 	);
 }
 
@@ -220,6 +232,7 @@ export function SubmittedState({
 	children,
 	className,
 }: SubmittedStateProps) {
+	const reduced = usePrefersReducedMotion();
 	return (
 		<div
 			role="status"
@@ -227,12 +240,16 @@ export function SubmittedState({
 			className={cn("flex flex-col items-center gap-4 px-6 py-10 text-center", className)}
 			style={{ color: "var(--deck-text, #111928)" }}
 		>
-			<CheckCircle2
-				className="h-16 w-16 motion-safe:animate-[deck-pop_300ms_ease-out]"
-				style={{ color: "var(--deck-success, #15803D)" }}
-				aria-hidden
-			/>
-			<h2 className="m-0 text-2xl font-bold">{title}</h2>
+			<PulseRings size="5rem" color="var(--deck-success, #15803D)">
+				<motion.span
+					initial={reduced ? false : { scale: 0.4, opacity: 0, rotate: -20 }}
+					animate={{ scale: 1, opacity: 1, rotate: 0 }}
+					transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 14 }}
+				>
+					<CheckCircle2 className="h-16 w-16" style={{ color: "var(--deck-success, #15803D)" }} aria-hidden />
+				</motion.span>
+			</PulseRings>
+			<h2 className="m-0 mt-2 text-2xl font-bold">{title}</h2>
 			{message ? (
 				<p className="m-0 text-base" style={{ color: "var(--deck-text-muted, #4B5563)" }}>
 					{message}

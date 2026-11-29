@@ -11,7 +11,7 @@ export function LiveNowCard() {
 	const { items } = useLiveSessions();
 	if (items.length === 0) return null;
 	return (
-		<section aria-labelledby="live-now-heading" className="rounded-xl border border-red-light-3 bg-white p-4 dark:border-red/40 dark:bg-gray-dark sm:p-5">
+		<section aria-labelledby="live-now-heading" className="rounded-xl border border-stroke bg-white p-4 dark:border-stroke-dark dark:bg-gray-dark sm:p-5">
 			<h2 id="live-now-heading" className="flex items-center gap-2 text-lg font-bold text-dark dark:text-white">
 				<Radio className="h-5 w-5 animate-pulse text-red motion-reduce:animate-none" aria-hidden /> Live now
 			</h2>
@@ -32,7 +32,7 @@ export function LiveNowCard() {
 						<Link
 							href={item.returnHref}
 							className={cn(
-								"inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-dark hover:bg-primary-dark",
+								"inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-dark hover:bg-primary-500",
 								"focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
 							)}
 						>

@@ -16,7 +16,8 @@ import { liveFor, people } from "./format";
 import { refreshLiveSessions } from "./store";
 
 const focusRing = "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-dark";
-const button = cn("inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition", focusRing);
+const button = cn("inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition", focusRing);
+const plain = "border border-stroke bg-white text-dark hover:bg-gray-2 dark:border-stroke-dark dark:bg-dark-2 dark:text-white";
 
 export interface LiveSessionPanelProps {
 	product: DeckProduct;
@@ -64,33 +65,33 @@ export function LiveSessionPanel({ product, deckId, session, resultsHref, title,
 	return (
 		<section
 			aria-label="Live session"
-			className="flex flex-col gap-4 rounded-xl border border-red-light-3 bg-red-light-6 p-4 dark:border-red/40 dark:bg-red/10 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+			className="flex flex-col gap-3 rounded-xl border border-stroke bg-white px-4 py-3 dark:border-stroke-dark dark:bg-gray-dark sm:flex-row sm:items-center sm:justify-between"
 		>
 			<div className="min-w-0">
-				<p className="flex items-center gap-2 font-semibold text-dark dark:text-white">
+				<p className="flex items-center gap-2 text-[15px] font-semibold text-dark dark:text-white">
 					<span className="relative flex h-2.5 w-2.5" aria-hidden>
-						<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red opacity-60 motion-reduce:animate-none" />
+						<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red opacity-50 motion-reduce:animate-none" />
 						<span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red" />
 					</span>
 					This {copy.noun} is live now
 				</p>
-				<p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dark-4 dark:text-dark-6">
+				<p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-dark-5 dark:text-dark-6">
 					{since && <span>Live {since}</span>}
 					<span className="inline-flex items-center gap-1">
-						<Users className="h-4 w-4" aria-hidden /> {people(session.participant_count)} in the room
+						<Users className="h-3.5 w-3.5" aria-hidden /> {people(session.participant_count)} in the room
 					</span>
 					<span>
 						Code <strong className="tracking-wide text-dark dark:text-white">{session.join_code}</strong>
 					</span>
 				</p>
 			</div>
-			<div className="flex flex-wrap gap-2">
-				<Link href={copy.presentHref(deckId)} className={cn(button, "bg-primary text-dark hover:bg-primary-dark")}>
+			<div className="flex flex-wrap items-center gap-2">
+				<Link href={copy.presentHref(deckId)} className={cn(button, "bg-primary font-semibold text-dark hover:bg-primary-500")}>
 					<MonitorPlay className="h-4 w-4" aria-hidden /> Return to live
 				</Link>
-				<ShowQrButton info={joinInfo} />
+				<ShowQrButton info={joinInfo} className="min-h-9 px-3 font-medium" />
 				{resultsHref && (
-					<Link href={resultsHref} className={cn(button, "border border-stroke bg-white text-dark hover:bg-gray-2 dark:border-stroke-dark dark:bg-dark-2 dark:text-white")}>
+					<Link href={resultsHref} className={cn(button, plain)}>
 						<BarChart3 className="h-4 w-4" aria-hidden /> Live results
 					</Link>
 				)}
@@ -98,7 +99,7 @@ export function LiveSessionPanel({ product, deckId, session, resultsHref, title,
 					type="button"
 					onClick={() => setConfirming(true)}
 					disabled={ending}
-					className={cn(button, "border border-red-light-3 bg-white text-[#B42318] hover:bg-red-light-5 disabled:opacity-60 dark:bg-dark-2")}
+					className={cn(button, "text-[#B42318] hover:bg-red-light-6 disabled:opacity-60 dark:hover:bg-dark-2")}
 				>
 					<Square className="h-4 w-4" aria-hidden /> {ending ? "Ending…" : "End session"}
 				</button>

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-type ButtonVariant = "primary" | "secondary" | "danger" | "ghost" | "outline";
+type ButtonVariant = "primary" | "brand" | "secondary" | "danger" | "ghost" | "outline";
 type ButtonSize = "sm" | "md" | "lg";
 
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -13,6 +13,10 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 const variantClasses: Record<ButtonVariant, string> = {
 	// Dark text: white on this orange is too faint to read (about 2:1 contrast).
 	primary: "bg-primary text-dark hover:bg-primary-dark focus-visible:ring-primary",
+	// The page's main call to action (Upload, New quiz): logo-orange gradient, soft orange glow,
+	// lifts slightly on hover. Colours come from `primary` in config/theme.ts.
+	brand:
+		"border border-primary-500/40 bg-gradient-to-b from-primary-300 to-primary font-semibold text-dark shadow-md shadow-primary/30 hover:-translate-y-px hover:from-primary hover:to-primary-500 hover:shadow-lg hover:shadow-primary/40 active:translate-y-0 active:shadow-sm focus-visible:ring-primary-600 motion-reduce:transform-none",
 	secondary:
 		"bg-secondary text-white hover:bg-secondary-dark focus-visible:ring-secondary",
 	danger: "bg-red text-white hover:bg-red-dark focus-visible:ring-red",

@@ -20,7 +20,7 @@ export const NAV_DATA = [
 					{ title: "Quiz", url: "/my-library/quiz-page", icon: "/images/icons/quiz.svg" },
 					{ title: "Quest", url: "/my-library/quest-page", icon: "/images/icons/quest.svg" },
 					// Results of quizzes and quests from the previous version of Mindspear.
-					{ title: "Past results", url: "/past-results", icon: History },
+					// { title: "Past results", url: "/past-results", icon: History },
 				],
 			},
 			{

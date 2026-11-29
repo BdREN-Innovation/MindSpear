@@ -14,7 +14,7 @@ export function MyFilesView() {
 	const [uploadOpen, setUploadOpen] = useState(false);
 
 	const uploadButton = (
-		<Button onClick={() => setUploadOpen(true)}>
+		<Button variant="brand" className="h-11 px-5" onClick={() => setUploadOpen(true)}>
 			<UploadCloud className="h-4 w-4" aria-hidden />
 			Upload
 		</Button>

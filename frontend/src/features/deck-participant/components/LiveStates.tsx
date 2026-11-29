@@ -9,6 +9,7 @@ import { isScoredQuizSlideTypeKey, type IsoDateTime, type ParticipantRunView, ty
 import { getSlideType } from "@/features/deck-editor/slideRegistry";
 import { runTitle } from "../lib/runs";
 import { LoadingDots, useAnnounce } from "../shell";
+import { PulseRings } from "@/features/deck-editor/slides/shared/softMotion";
 
 // The run-state screens around the type's Participant component (plan §7.2):
 // lobby (no slide yet), waiting for the host, the get-ready countdown,
@@ -32,19 +33,34 @@ export function CenteredLoading({ label }: { label: string }) {
 export function LobbyView({ name, emoji, deckTitle }: { name: string; emoji: string; deckTitle?: string | null }) {
 	return (
 		<div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-			<span
-				role="img"
-				aria-label="Your avatar"
-				className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[var(--deck-primary)] bg-[var(--deck-surface)] text-[60px] leading-none"
-			>
-				{emoji}
-			</span>
+			<PulseRings size="7rem">
+				<span
+					role="img"
+					aria-label="Your avatar"
+					className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[var(--deck-primary)] bg-[var(--deck-surface)] text-[60px] leading-none shadow-lg"
+				>
+					{emoji}
+				</span>
+			</PulseRings>
 			<h2 className="mt-6 text-2xl font-bold tracking-tight">You&apos;re in, {name}!</h2>
 			{deckTitle && <p className="mt-1 text-[15px] text-[var(--deck-text-muted)]">{deckTitle}</p>}
 			<p className="mt-6 inline-flex items-center gap-2 text-sm text-[var(--deck-text-muted)]">
 				<LoadingDots label={null} size="sm" /> Waiting for the host to start
 			</p>
 		</div>
+	);
+}
+
+/** The slide type's icon in a soft disc with pulsing rings: the screen while the host gets ready. */
+function WaitingIcon({ run }: { run: ParticipantRunView }) {
+	const entry = getSlideType(run.type);
+	const Icon = entry?.icon;
+	return (
+		<PulseRings size="5.5rem">
+			<span className="flex h-[5.5rem] w-[5.5rem] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--deck-primary)_16%,var(--deck-surface))] text-[var(--deck-primary)] shadow-md">
+				{Icon ? <Icon className="h-10 w-10" aria-hidden /> : null}
+			</span>
+		</PulseRings>
 	);
 }
 
@@ -65,7 +81,10 @@ export function WaitingForHost({ run }: { run: ParticipantRunView }) {
 	const quiz = isScoredQuizSlideTypeKey(run.type);
 	return (
 		<div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-			<TypeChip run={run} />
+			<WaitingIcon run={run} />
+			<div className="mt-8">
+				<TypeChip run={run} />
+			</div>
 			<h2 className="mt-4 text-2xl font-bold leading-snug tracking-tight">{runTitle(run)}</h2>
 			<p className="mt-6 inline-flex items-center gap-2 text-sm text-[var(--deck-text-muted)]">
 				<LoadingDots label={null} size="sm" />

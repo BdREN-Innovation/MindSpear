@@ -13,7 +13,7 @@ COPY resources ./resources
 RUN npm run build
 
 # --- Application (php-fpm) ---
-FROM php:8.4-fpm AS app
+    FROM php:8.4-fpm AS app
 
 # GD needs JPEG and WebP so My Files can shrink photos (ImageProcessor), and exif so phone
 # photos are turned upright; pcntl for Reverb and the queue workers.

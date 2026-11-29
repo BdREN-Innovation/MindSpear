@@ -12,6 +12,7 @@ import type { DeckTheme } from "@/features/deck/theme";
 import type { IsoDateTime, QuizScoringConfig, RunState } from "@/features/deck/types";
 import { useAnswer, type AnswerState } from "./answer";
 import { haptic, usePrefersReducedMotion } from "./hooks";
+import { BouncingDots, PulseRings } from "./softMotion";
 import { ParticipantLayout, ParticipantNotice } from "./participantKit";
 import { formatPoints, optionLetter, rankLabel } from "./quizLabels";
 
@@ -229,16 +230,18 @@ export function LockedIn({ children, title = "Answer locked in!" }: { children?:
 	const reduced = usePrefersReducedMotion();
 	return (
 		<div role="status" aria-live="polite" className="flex flex-col items-center gap-3 py-6 text-center">
-			<motion.span
-				initial={reduced ? false : { scale: 0.6, opacity: 0 }}
-				animate={{ scale: 1, opacity: 1 }}
-				transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 18 }}
-			>
-				<CheckCircle2 className="h-16 w-16" style={{ color: "var(--deck-primary, var(--color-primary))" }} aria-hidden />
-			</motion.span>
-			<h3 className="m-0 text-2xl font-bold">{title}</h3>
-			<p className="m-0 text-base" style={{ color: "var(--deck-text-muted, #4B5563)" }}>
-				Watch the big screen for the answer.
+			<PulseRings size="5rem" color="var(--deck-success, #16A34A)">
+				<motion.span
+					initial={reduced ? false : { scale: 0.4, opacity: 0, rotate: -20 }}
+					animate={{ scale: 1, opacity: 1, rotate: 0 }}
+					transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 14 }}
+				>
+					<CheckCircle2 className="h-16 w-16" style={{ color: "var(--deck-success, #16A34A)" }} aria-hidden />
+				</motion.span>
+			</PulseRings>
+			<h3 className="m-0 mt-2 text-2xl font-bold">{title}</h3>
+			<p className="m-0 inline-flex items-center gap-2 text-base" style={{ color: "var(--deck-text-muted, #4B5563)" }}>
+				Watch the big screen for the answer <BouncingDots color="var(--deck-text-muted, #4B5563)" size="0.35em" />
 			</p>
 			{children ? <div className="mt-2 w-full">{children}</div> : null}
 		</div>

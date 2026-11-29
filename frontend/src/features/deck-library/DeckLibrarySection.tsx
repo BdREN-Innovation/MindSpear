@@ -1,17 +1,16 @@
 "use client";
 
+import { DeckThumbnail } from "@/features/deck-library/DeckThumbnail";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useLiveSessions } from "@/features/live-sessions/store";
 import { toast } from "react-toastify";
 import { Copy, Globe, History, Layers, Lock, MonitorPlay, Pencil, PencilLine, Plus, Trash2 } from "lucide-react";
-import { ActionsMenu, Modal } from "@/components/ui";
+import { ActionsMenu, Button, Modal } from "@/components/ui";
 import { authoringApiFor } from "@/features/deck/api/authoringApi";
 import { isDeckApiError, toDeckApiError } from "@/features/deck/api/errors";
 import { productCopy, type DeckProductCopy } from "@/features/deck/productCopy";
-import { getDeckTheme } from "@/features/deck/theme";
 import type { DeckListMeta, DeckProduct, DeckSummary } from "@/features/deck/types";
-import { ThemeSwatch } from "@/features/deck-editor/components/inspector/DesignTab";
 import { NewDeckDialog } from "./NewDeckCard";
 import { RenameDeckModal } from "./RenameDeckModal";
 
@@ -79,7 +78,6 @@ function DeckCard({
 	onDuplicate(deck: DeckSummary): void;
 	onDelete(deck: DeckSummary): void;
 }) {
-	const theme = getDeckTheme(deck.settings?.theme);
 	// The whole card opens the deck's sessions page: the title link stretches over it (after:inset-0),
 	// and the buttons, the ⋮ menu and the visibility icon sit above that layer so they keep their own clicks.
 	return (
@@ -101,7 +99,7 @@ function DeckCard({
 					// eslint-disable-next-line @next/next/no-img-element
 					<img src={deck.cover.url} alt="" className="aspect-video w-full rounded-lg object-cover" />
 				) : (
-					<ThemeSwatch theme={theme} className="rounded-lg" />
+					<DeckThumbnail product={copy.product} />
 				)}
 			</div>
 			<div className="flex flex-1 flex-col gap-1.5 px-4 pb-3 pt-1">
@@ -263,15 +261,10 @@ export function DeckLibrarySection({ product }: { product: DeckProduct }) {
 						{meta ? ` ${meta.total} in total.` : ""}
 					</p>
 				</div>
-				<button
-					type="button"
-					onClick={() => setNewOpen(true)}
-					aria-haspopup="dialog"
-					className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-primary-300 px-4 text-sm font-semibold text-dark transition hover:bg-primary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-primary-900/40 dark:text-white dark:hover:bg-primary-900/60"
-				>
+				<Button variant="brand" className="h-11 px-5" onClick={() => setNewOpen(true)} aria-haspopup="dialog">
 					<Plus className="h-4 w-4" aria-hidden />
 					New {copy.noun}
-				</button>
+				</Button>
 				<NewDeckDialog product={product} open={newOpen} onClose={() => setNewOpen(false)} />
 				<RenameDeckModal deck={toRename} noun={copy.noun} onClose={() => setToRename(null)} onRename={rename} />
 			</div>

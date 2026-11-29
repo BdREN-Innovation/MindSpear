@@ -1,5 +1,6 @@
 "use client";
 
+import { DeckThumbnail } from "@/features/deck-library/DeckThumbnail";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
@@ -9,7 +10,6 @@ import { authoringApiFor } from "@/features/deck/api/authoringApi";
 import { toDeckApiError, type DeckApiError } from "@/features/deck/api/errors";
 import { getDeckTheme } from "@/features/deck/theme";
 import type { DeckProduct, ListPublicDecksParams, PublicDeck, PublicDeckSummary } from "@/features/deck/types";
-import { ThemeSwatch } from "@/features/deck-editor/components/inspector/DesignTab";
 import { PreviewOverlay } from "@/features/deck-editor/components/PreviewOverlay";
 import { productCopy } from "@/features/deck/productCopy";
 import { formatBytes } from "@/features/file-library/lib/format";
@@ -71,7 +71,7 @@ function DeckCard({
 					// eslint-disable-next-line @next/next/no-img-element
 					<img src={deck.cover.url} alt="" className="aspect-video w-full rounded-md object-cover" />
 				) : (
-					<ThemeSwatch theme={getDeckTheme(deck.settings?.theme)} />
+					<DeckThumbnail product={product} className="rounded-md" />
 				)}
 				{deck.isMine ? (
 					<span className="absolute right-5 top-5 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-dark shadow-sm ring-1 ring-black/10">Yours</span>
@@ -113,7 +113,7 @@ function DeckCard({
 					type="button"
 					onClick={() => onUse(deck)}
 					disabled={copying}
-					className={`${button} bg-primary font-semibold text-dark hover:bg-primary-dark`}
+					className={`${button} bg-primary font-semibold text-dark hover:bg-primary-500`}
 					aria-label={`Use ${deck.title}: copy it to your ${copy.plural}`}
 				>
 					{copying ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
@@ -303,7 +303,7 @@ export function DeckDiscoverSection({ product }: { product: DeckProduct }) {
 							type="button"
 							onClick={() => void use(preview)}
 							disabled={copyingId !== null}
-							className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-dark hover:bg-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
+							className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-dark hover:bg-primary-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
 						>
 							{copyingId === preview.id ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
 							{copyingId === preview.id ? "Copying…" : "Use this template"}

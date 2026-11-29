@@ -24,7 +24,7 @@ function Row({ item }: { item: LiveItem }) {
 			</span>
 			<Link
 				href={item.returnHref}
-				className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-dark hover:bg-primary-dark", focusRing)}
+				className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-dark hover:bg-primary-500", focusRing)}
 			>
 				<MonitorPlay className="h-4 w-4" aria-hidden /> Return to live
 			</Link>

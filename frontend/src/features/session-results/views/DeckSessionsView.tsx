@@ -1,5 +1,6 @@
 "use client";
 
+import { DeckThumbnail } from "@/features/deck-library/DeckThumbnail";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,12 +29,11 @@ import { cn } from "@/lib/utils";
 import { authoringApiFor } from "@/features/deck/api/authoringApi";
 import { isDeckApiError, toDeckApiError } from "@/features/deck/api/errors";
 import { productCopy, type DeckProductCopy } from "@/features/deck/productCopy";
-import { getDeckTheme } from "@/features/deck/theme";
 import type { DeckProduct, DeckSummary } from "@/features/deck/types";
-import { ThemeSwatch } from "@/features/deck-editor/components/inspector/DesignTab";
 import type { LegacySessionSummary } from "@/features/legacy-results/api";
 import { LiveSessionPanel } from "@/features/live-sessions/LiveSessionPanel";
 import { sessionResultsApiFor, type DeckSessions, type DeckSessionSummary, type LegacySessionGroup } from "../api";
+import { DeckHeaderScene } from "../components/DeckHeaderScene";
 import { SessionStatusPill } from "../components/SessionStatusPill";
 import { STATUS_LABEL, fileSlug, formatDateTime, plural, sessionDuration } from "../format";
 
@@ -85,7 +85,6 @@ function readView(): View {
 /* ------------------------------------------------------------------ */
 
 function DeckHeader({ deck, copy, onDelete, deleting }: { deck: DeckSummary; copy: DeckProductCopy; onDelete(): void; deleting: boolean }) {
-	const theme = getDeckTheme(deck.settings?.theme);
 	return (
 		<header className="flex flex-col gap-4 rounded-xl border border-stroke bg-white p-4 dark:border-stroke-dark dark:bg-gray-dark sm:flex-row sm:p-5">
 			<div className="w-full shrink-0 sm:w-56">
@@ -94,7 +93,7 @@ function DeckHeader({ deck, copy, onDelete, deleting }: { deck: DeckSummary; cop
 					// eslint-disable-next-line @next/next/no-img-element
 					<img src={deck.cover.url} alt="" className="aspect-video w-full rounded-md object-cover" />
 				) : (
-					<ThemeSwatch theme={theme} />
+					<DeckThumbnail product={copy.product} className="rounded-md" />
 				)}
 			</div>
 			<div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -159,6 +158,7 @@ function DeckHeader({ deck, copy, onDelete, deleting }: { deck: DeckSummary; cop
 					</button>
 				</div>
 			</div>
+			<DeckHeaderScene product={copy.product} className="hidden h-36 w-auto shrink-0 self-center lg:block" />
 		</header>
 	);
 }
