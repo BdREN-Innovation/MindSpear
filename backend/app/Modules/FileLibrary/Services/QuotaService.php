@@ -5,15 +5,20 @@ namespace App\Modules\FileLibrary\Services;
 use App\Models\File;
 use App\Models\User;
 use App\Modules\FileLibrary\Exceptions\FileLibraryException;
+use App\Modules\Sso\Services\PlanLimits;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Per-user storage quota. Usage is the sum of the user's live files;
  * soft-deleted files are excluded, so deleting frees space right away.
+ * The quota is, in order: the Super Admin's per-user override, the BDREN
+ * plan's `storage_mb` (while plan limits are enforced), the default here.
  */
 class QuotaService
 {
+    public function __construct(private readonly PlanLimits $plan) {}
+
     /** Namespace for pg_advisory_xact_lock(namespace, user_id). */
     private const LOCK_NAMESPACE = 7301;
 
@@ -24,7 +29,7 @@ class QuotaService
 
     public function limitFor(User $user): int
     {
-        return $user->storage_quota_bytes ?? $this->defaultLimit();
+        return $user->storage_quota_bytes ?? $this->plan->storageBytes($user) ?? $this->defaultLimit();
     }
 
     public function usedBy(int $userId): int
@@ -97,11 +102,14 @@ class QuotaService
      */
     public function withReservation(User $user, int $bytes, Closure $insert, bool $newFile = false): mixed
     {
-        return DB::transaction(function () use ($user, $bytes, $insert, $newFile) {
+        // Read before the lock: the plan may need a call to bdren.ai.
+        $limit = $this->limitFor($user);
+        $dailyLimit = $this->dailyUploadLimitFor($user);
+
+        return DB::transaction(function () use ($user, $bytes, $insert, $newFile, $limit, $dailyLimit) {
             DB::select('SELECT pg_advisory_xact_lock(?, ?)', [self::LOCK_NAMESPACE, $user->id]);
 
             $used = $this->usedBy($user->id);
-            $limit = $this->limitFor($user);
             if ($bytes > 0 && $used + $bytes > $limit) {
                 throw FileLibraryException::quotaExceeded($used, $limit, $bytes);
             }
@@ -109,7 +117,6 @@ class QuotaService
             // Replacing a file's bytes deletes the old ones, so only new files count here.
             if ($newFile && $bytes > 0) {
                 $uploaded = $this->uploadedToday($user->id);
-                $dailyLimit = $this->dailyUploadLimitFor($user);
                 if ($uploaded + $bytes > $dailyLimit) {
                     throw FileLibraryException::dailyUploadLimit($uploaded, $dailyLimit, $bytes);
                 }

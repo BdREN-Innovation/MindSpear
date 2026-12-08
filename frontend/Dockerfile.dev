@@ -1,4 +1,8 @@
-# Development image: `next dev` with hot reload (docker-compose.yml mounts the source).
+# Development image: `next dev` with hot reload, no build. Used by docker-compose.yml (localhost)
+# and docker-compose.dev.yml (https://dev.mindspear.app); both mount ./frontend over /app, with
+# node_modules and .next kept in anonymous volumes. After changing package.json rebuild with
+# `up -d --build -V <service>`. It runs as the image's "node" user (uid 1000), so the files `next dev`
+# writes into the mounted source belong to you, not root.
 # The production image is Dockerfile (build + run stages).
 FROM node:20-slim
 
@@ -7,12 +11,16 @@ RUN apt-get update && apt-get install -y \
     libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev \
  && rm -rf /var/lib/apt/lists/*
 
+ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
+RUN chown node:node /app
+USER node
 
-COPY package.json package-lock.json ./
+COPY --chown=node:node package.json package-lock.json ./
 RUN npm install
 
-COPY . .
+COPY --chown=node:node . .
+RUN mkdir -p .next
 
 EXPOSE 3001
 

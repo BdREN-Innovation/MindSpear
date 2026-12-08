@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Sso\Http\Controllers\PlanUsageController;
 use App\Modules\Sso\Http\Controllers\SsoController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,5 +18,11 @@ Route::name('sso.')->group(function () {
         Route::post('link', [SsoController::class, 'link'])->middleware('throttle:sso')->name('link');
         Route::delete('link', [SsoController::class, 'unlink'])->name('unlink');
         Route::get('entitlements', [SsoController::class, 'entitlements'])->name('entitlements');
+
+        // The BDREN plan's Mindspear limits; the AI server meters each generation here.
+        Route::get('plan', [PlanUsageController::class, 'show'])->name('plan');
+        Route::post('plan/generations', [PlanUsageController::class, 'start'])->name('plan.generations.start');
+        Route::post('plan/generations/{token}', [PlanUsageController::class, 'done'])->whereUlid('token')->name('plan.generations.done');
+        Route::delete('plan/generations/{token}', [PlanUsageController::class, 'cancel'])->whereUlid('token')->name('plan.generations.cancel');
     });
 });

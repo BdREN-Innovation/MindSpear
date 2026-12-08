@@ -21,6 +21,7 @@ from app.llm.base import StructuredLLM
 from app.llm.factory import build_llm
 from app.security.auth import NoAuth, TokenVerifier
 from app.security.rate_limit import RateLimiter
+from app.security.usage import NoMeter, UsageMeter
 from app.tracing import Tracer
 
 log = logging.getLogger(__name__)
@@ -71,6 +72,11 @@ def create_app(settings: Settings | None = None, llm: StructuredLLM | None = Non
             )
         )
         app.state.limiter = RateLimiter(limit=settings.rate_limit_per_minute)
+        app.state.meter = (
+            UsageMeter(api_url=settings.laravel_api_url, timeout=settings.auth_timeout_seconds)
+            if settings.usage_metering and not settings.auth_disabled
+            else NoMeter()
+        )
         if settings.auth_disabled:
             log.warning("AUTH_DISABLED is on: requests are not checked against the Laravel API.")
         log.info(

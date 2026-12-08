@@ -2,6 +2,7 @@
 
 namespace App\Modules\Sso\Providers;
 
+use App\Modules\Sso\Console\ReportUsage;
 use App\Modules\Sso\Http\Middleware\RequireEntitlement;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -23,6 +24,10 @@ class SsoServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__ . '/../Database/Migrations');
 
         $router->aliasMiddleware('sso.entitlement', RequireEntitlement::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([ReportUsage::class]);
+        }
 
         RateLimiter::for('sso', fn (Request $request) => Limit::perMinute(20)->by(
             'sso:' . ($request->user()?->id ?: $request->ip())

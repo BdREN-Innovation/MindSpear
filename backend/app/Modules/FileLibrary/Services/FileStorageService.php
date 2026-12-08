@@ -6,6 +6,7 @@ use App\Models\File;
 use App\Models\User;
 use App\Modules\FileLibrary\Exceptions\FileLibraryException;
 use App\Modules\FileLibrary\Models\FileTextContent;
+use App\Modules\Sso\Services\PlanLimits;
 use Illuminate\Http\File as LocalFile;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
@@ -48,6 +49,7 @@ class FileStorageService
         private readonly TextExtractionService $extractor,
         private readonly ImageProcessor $images,
         private readonly SlidePreviewService $slides,
+        private readonly PlanLimits $plan,
     ) {}
 
     /**
@@ -83,6 +85,10 @@ class FileStorageService
             $existing->forceFill(['last_used_at' => now()])->save();
 
             return ['file' => $existing, 'deduplicated' => true];
+        }
+        // Every new document is read (and a PowerPoint converted) on the server: the plan's `document_imports`.
+        if ($category === File::CATEGORY_DOCUMENT) {
+            $this->plan->assertCanAddDocument($user);
         }
 
         $stored = $this->write($user, $prepared['path'], $category, $extension);

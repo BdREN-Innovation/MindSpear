@@ -6,8 +6,9 @@ generation options, gets back validated items, and saves them through the Larave
 
 Stack: FastAPI, Pydantic (request / item schemas, structured output), LangGraph (the
 prompt → model → validate → retry / top-up workflow), LangChain OpenRouter (the model call; default
-`anthropic/claude-sonnet-4.5`, any OpenRouter model by `OPENROUTER_MODEL`). LangChain OpenAI is kept as
-the other provider (`LLM_PROVIDER=openai`).
+`anthropic/claude-sonnet-4.5`, any OpenRouter model by `OPENROUTER_MODEL`). LangChain OpenAI and LangChain
+Anthropic are the other providers (`LLM_PROVIDER=openai`, or `LLM_PROVIDER=anthropic` for Claude
+directly, default `claude-opus-5-5`, set by `ANTHROPIC_MODEL`).
 
 ## Run it
 

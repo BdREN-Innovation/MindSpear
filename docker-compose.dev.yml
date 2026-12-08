@@ -1,0 +1,223 @@
+# Dev server stack (https://dev.mindspear.app), for testing changes: the frontend runs `next dev` on
+# the mounted source (hot reload, no build); the other services are the production images. Its own
+# settings, database and uploads. It runs beside docker-compose.prod.yml on the same server without
+# touching it: its own project name (mindspear-dev), images, volumes and 127.0.0.1 ports.
+#
+#   docker-compose.yml        localhost (hot reload, published DB ports)
+#   docker-compose.dev.yml    dev server, this file
+#   docker-compose.prod.yml   the live site
+#
+# Settings (fill every CHANGE_ME first):
+#   .env.dev               APP_DOMAIN and the public Reverb key, read by Compose (--env-file)
+#   backend/.env.dev       Laravel, PostgreSQL and Redis
+#   ai-server/.env.dev     the AI server
+#
+#   docker compose --env-file .env.dev -f docker-compose.dev.yml up -d --build
+#
+# --env-file .env.dev is required: without it Compose reads .env (the live site's domain) and stops
+# with "REVERB_APP_KEY ... run with --env-file .env.dev".
+#
+# The server's nginx routes the domain here: deploy/nginx/dev.mindspear.app.conf. Ports (keep in sync):
+#   frontend 3110, backend-web 8110, reverb 8190, ai-server 8111   (prod: 3100, 8100, 8180, 8101)
+name: mindspear-dev
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# The monitoring agent on this server names a container's app after its compose project with "-dev"
+# removed, so without this label dev logs would be counted as the live site's "mindspear" in Grafana.
+x-labels: &labels
+  monitoring.app: mindspear-dev
+
+x-backend: &backend
+  logging: *logging
+  labels: *labels
+  image: mindspear-dev-backend
+  env_file: backend/.env.dev
+  volumes:
+    - storage:/app/storage/app
+  networks:
+    - mindspear
+  restart: unless-stopped
+
+x-after-backend: &after-backend
+  depends_on:
+    # Healthy means migrations have finished (see backend/docker/prod/entrypoint.sh).
+    backend:
+      condition: service_healthy
+
+services:
+  postgres:
+    logging: *logging
+    labels: *labels
+    image: postgres:16-alpine
+    env_file: backend/.env.dev
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - mindspear
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    logging: *logging
+    labels: *labels
+    image: redis:7-alpine
+    env_file: backend/.env.dev
+    command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - redisdata:/data
+    networks:
+      - mindspear
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      retries: 10
+
+  # php-fpm. Also the one service that migrates and seeds on start (RUN_MIGRATIONS).
+  backend:
+    <<: *backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+      target: app
+    environment:
+      RUN_MIGRATIONS: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 180s
+
+  # nginx in front of php-fpm: serves public/ and uploaded files.
+  backend-web:
+    logging: *logging
+    labels: *labels
+    image: mindspear-dev-backend-web
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+      target: web
+    ports:
+      - "127.0.0.1:8110:80"
+    volumes:
+      - storage:/app/storage/app:ro
+    networks:
+      - mindspear
+    restart: unless-stopped
+    <<: *after-backend
+
+  # Live websockets; nginx forwards wss://<APP_DOMAIN>/app/... here.
+  reverb:
+    <<: [*backend, *after-backend]
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    ports:
+      - "127.0.0.1:8190:8080"
+
+  # Live broadcasts and aggregate snapshots, then Fun Games scoring.
+  queue:
+    <<: [*backend, *after-backend]
+    command: ["php", "artisan", "queue:work", "redis", "--queue=default,fungames", "--sleep=0.2", "--tries=3", "--max-time=3600"]
+
+  # PPTX slide rendering with LibreOffice (only this image has it).
+  documents-queue:
+    <<: [*backend, *after-backend]
+    image: mindspear-dev-documents
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+      target: documents
+    command: ["php", "artisan", "queue:work", "redis", "--queue=documents", "--tries=1", "--timeout=180", "--max-time=3600"]
+
+  # Fun Games: locks questions, opens the next one and ends games on the server clock.
+  fungames-ticker:
+    <<: [*backend, *after-backend]
+    command: ["php", "artisan", "fun-games:tick", "--loop", "--max-runtime=3600"]
+
+  # Quizzes and quests: ends live sessions idle for 3 hours, checking every 10 minutes.
+  deck-idle-sweeper:
+    <<: [*backend, *after-backend]
+    command: ["php", "artisan", "deck:end-idle-sessions", "--loop", "--hours=3", "--every=600", "--max-runtime=3600"]
+
+  # Daily usage per BDREN member, sent to bdren.ai's admin Usage page every 15 minutes (today and yesterday).
+  # Idles when BDREN_PRODUCT_API_KEY is not set.
+  sso-usage-reporter:
+    <<: [*backend, *after-backend]
+    command: ["php", "artisan", "sso:report-usage", "--loop", "--every=900", "--max-runtime=3600"]
+
+  # `next dev` with hot reload, no build: ./frontend is mounted over /app, so saving a file updates
+  # https://dev.mindspear.app at once. NEXT_PUBLIC_* are read at runtime by `next dev`, so they are
+  # set here (a restart applies a change). After changing package.json:
+  #   docker compose --env-file .env.dev -f docker-compose.dev.yml up -d --build -V frontend
+  frontend:
+    logging: *logging
+    labels: *labels
+    image: mindspear-dev-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    environment:
+      PORT: 3000
+      # The browser talks to https://<APP_DOMAIN>; the server's nginx routes /api/v1, /app (Reverb)
+      # and /ai-api to the other services. The Reverb key must equal REVERB_APP_KEY in backend/.env.dev
+      # (both come from .env.dev).
+      NEXT_PUBLIC_API_BASE_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env.dev}/api/v1
+      NEXT_PUBLIC_APP_URL: https://${APP_DOMAIN}
+      NEXT_PUBLIC_AI_API_URL: /ai-api
+      NEXT_PUBLIC_REVERB_APP_KEY: ${REVERB_APP_KEY:?set REVERB_APP_KEY in .env.dev and run with --env-file .env.dev}
+      NEXT_PUBLIC_REVERB_HOST: ${APP_DOMAIN}
+      NEXT_PUBLIC_REVERB_PORT: 443
+      NEXT_PUBLIC_REVERB_SCHEME: https
+      # Server-side (SSR / route handler) calls reach Laravel over the docker network.
+      INTERNAL_API_BASE_URL: http://backend-web/api/v1
+    volumes:
+      - ./frontend:/app
+      # The image's node_modules and a container-only .next (the mount above would hide them).
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - "127.0.0.1:3110:3000"
+    networks:
+      - mindspear
+    restart: unless-stopped
+    depends_on:
+      - backend-web
+      - reverb
+
+  # AI question generation. Checks the user's token against Laravel, then calls OpenRouter.
+  ai-server:
+    logging: *logging
+    labels: *labels
+    image: mindspear-dev-ai-server
+    build: ./ai-server
+    env_file: ai-server/.env.dev
+    ports:
+      - "127.0.0.1:8111:8001"
+    networks:
+      - mindspear
+    restart: unless-stopped
+    depends_on:
+      - backend-web
+
+networks:
+  mindspear:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
+  # Uploaded files. Mounted over storage/app, so uploads survive rebuilds.
+  storage:

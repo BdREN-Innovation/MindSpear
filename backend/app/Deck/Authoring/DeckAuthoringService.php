@@ -8,6 +8,7 @@ use App\Deck\Slides\Types\Content\ContentSlideType;
 use App\Models\Deck\Deck;
 use App\Models\User;
 use App\Modules\FileLibrary\Services\FileStorageService;
+use App\Modules\Sso\Services\PlanLimits;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * Deck-level authoring (plan §2.1): create, list, update, soft delete and
  * duplicate, plus sharing: public decks are listed in Discover and any
  * signed-in user can copy one into their library. Product-neutral; the
- * controller passes the route's product.
+ * controller passes the route's product. Every way to a new deck (create,
+ * duplicate, copy from Discover) is held to the owner's BDREN plan (`decks`).
  */
 class DeckAuthoringService
 {
@@ -38,11 +40,14 @@ class DeckAuthoringService
         private readonly SlideAuthoringService $slides,
         private readonly SlideInput $input,
         private readonly FileStorageService $files,
+        private readonly PlanLimits $plan,
     ) {}
 
     /** A new deck holding one qr_code slide (position 1), settings filled with defaults. */
     public function create(User $owner, string $product, array $data): Deck
     {
+        $this->plan->assertCanCreateDeck($owner);
+
         return DB::transaction(function () use ($owner, $product, $data) {
             $deck = Deck::create([
                 'owner_id' => $owner->id,
@@ -171,6 +176,10 @@ class DeckAuthoringService
      */
     public function duplicate(Deck $deck): Deck
     {
+        if ($deck->owner) {
+            $this->plan->assertCanCreateDeck($deck->owner);
+        }
+
         return DB::transaction(function () use ($deck) {
             SlidePositions::lock($deck);
             $slides = $deck->slides()->with('options')->get();
@@ -192,6 +201,7 @@ class DeckAuthoringService
         if ((int) $deck->owner_id === (int) $user->id) {
             return $this->duplicate($deck);
         }
+        $this->plan->assertCanCreateDeck($user);
 
         return DB::transaction(function () use ($deck, $user) {
             SlidePositions::lock($deck);

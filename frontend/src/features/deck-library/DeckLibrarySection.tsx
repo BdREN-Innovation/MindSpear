@@ -81,7 +81,7 @@ function DeckCard({
 	// The whole card opens the deck's sessions page: the title link stretches over it (after:inset-0),
 	// and the buttons, the ⋮ menu and the visibility icon sit above that layer so they keep their own clicks.
 	return (
-		<li className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-stroke bg-white transition hover:-translate-y-0.5 hover:border-secondary-300 hover:shadow-md dark:hover:border-secondary-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:border-stroke-dark dark:bg-gray-dark">
+		<li className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-stroke bg-white transition hover:-translate-y-0.5 hover:border-secondary-300 hover:shadow-[0_8px_20px_-6px] hover:shadow-secondary-300/60 dark:hover:border-secondary-600 dark:hover:shadow-secondary-900/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:border-stroke-dark dark:bg-gray-dark">
 			<div className="relative p-3">
 				{live && (
 					<Link

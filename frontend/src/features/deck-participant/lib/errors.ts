@@ -25,6 +25,9 @@ export function friendlyError(reason: unknown, context: ParticipantErrorContext)
 				: `Too many tries. ${retryHint(error)}`;
 		case "payload_too_large":
 			return "That answer is too long to send. Please shorten it.";
+		case "plan_limit_reached":
+			// "This game is full: ..." from the server, from the host's plan.
+			return error.message;
 		default:
 			break;
 	}

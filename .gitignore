@@ -10,6 +10,7 @@ Thumbs.db
 !.env.example
 !.env.production
 !.env.prod.example
+!.env.dev.example
 # Dependencies
 node_modules/
 vendor/

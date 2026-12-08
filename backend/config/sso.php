@@ -61,9 +61,15 @@ return [
     // Where BDREN sends the person back after that first sign-in.
     'app_url' => rtrim((string) env('SSO_APP_URL', 'http://localhost:3001'), '/'),
     // The features shown on the profile page (GET /api/v1/sso/entitlements).
-    'features' => array_values(array_filter(array_map('trim', explode(',', (string) env('BDREN_FEATURES', 'ai_requests,storage_gb'))))),
-    // false: the sso.entitlement middleware only logs what it would refuse.
+    'features' => array_values(array_filter(array_map('trim', explode(',', (string) env('BDREN_FEATURES', 'ai_generations,document_imports,decks,storage_mb,live_players'))))),
+    // false: plan limits (PlanLimits) and the sso.entitlement middleware only log what they
+    // would refuse (plan_limits.would_refuse). The limits themselves are set per plan in the
+    // bdren.ai admin panel (Configuration -> Packages), never here.
     'enforce_entitlements' => (bool) env('SSO_ENFORCE_ENTITLEMENTS', false),
+    // How long a person's plan read from bdren.ai is kept before asking again.
+    'allowance_cache_seconds' => (int) env('BDREN_ALLOWANCE_CACHE_SECONDS', 300),
+    // Free plans renew on this calendar (bdren.ai's BDREN_USAGE_TIMEZONE).
+    'usage_timezone' => env('BDREN_USAGE_TIMEZONE', 'Asia/Dhaka'),
     // When the BDREN API can't be reached: true lets the request through (and logs it).
     'fail_open' => (bool) env('SSO_ENTITLEMENTS_FAIL_OPEN', true),
 ];

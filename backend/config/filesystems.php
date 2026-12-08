@@ -33,6 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app'),
+            // Folders 0755 instead of 0700: backend-web's nginx (another user) serves storage/app/public.
+            // Private files stay 0600 and storage/app/private is never served.
+            'directory_visibility' => 'public',
             'serve' => true,
             'throw' => false,
             'report' => false,

@@ -2276,6 +2276,8 @@ export type DeckErrorCode =
 	| "payload_too_large"
 	/** 422: the deck would exceed max slides (data.max_slides; also validation_errors.slides). */
 	| "slide_limit_reached"
+	/** 429: the BDREN plan's limit (a new deck past `decks`, a player past the host's `live_players`); the message says which. */
+	| "plan_limit_reached"
 	/** 422 without a code. */
 	| "validation"
 	/** No response (offline, CORS, server down). */

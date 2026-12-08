@@ -16,6 +16,7 @@ const KNOWN_CODES: readonly DeckErrorCode[] = [
 	"too_many_requests",
 	"payload_too_large",
 	"slide_limit_reached",
+	"plan_limit_reached",
 ];
 
 export class DeckApiError extends Error {

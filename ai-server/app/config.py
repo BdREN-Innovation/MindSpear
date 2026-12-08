@@ -7,6 +7,8 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 StructuredMethod = Literal["json_schema", "json_mode", "function_calling"]
+#: Claude's output_config.effort; empty = the model's default.
+AnthropicEffort = Literal["", "low", "medium", "high", "xhigh", "max"]
 
 
 class Settings(BaseSettings):
@@ -24,9 +26,11 @@ class Settings(BaseSettings):
     auth_cache_seconds: int = 60
     auth_timeout_seconds: float = 10.0
     rate_limit_per_minute: int = 10
+    #: Count each generation against the person's BDREN plan, through the Laravel API (off with AUTH_DISABLED).
+    usage_metering: bool = True
 
     # LLM.
-    llm_provider: Literal["openrouter", "openai"] = "openrouter"
+    llm_provider: Literal["openrouter", "openai", "anthropic"] = "openrouter"
     # OpenRouter: any model it lists ("anthropic/claude-sonnet-4.5", "openai/gpt-4o" ...).
     openrouter_api_key: str = ""
     openrouter_model: str = "anthropic/claude-sonnet-4.5"
@@ -37,12 +41,22 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4o"
     openai_base_url: str = ""
+    # Claude through the Anthropic API directly.
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-5"
+    #: A gateway or proxy in front of api.anthropic.com; empty = the API itself.
+    anthropic_base_url: str = ""
+    anthropic_effort: AnthropicEffort = ""
+    #: On a safety decline, let the API re-run the request on a fallback model it picks.
+    anthropic_fallbacks: bool = True
+    #: Not read by the anthropic provider (current Claude models reject non-default sampling).
     llm_temperature: float = 0.7
     llm_timeout_seconds: float = 90.0
     llm_max_retries: int = 1
     #: Room for the longest answer (30 items); a cut-off answer is broken JSON and yields nothing.
     llm_max_tokens: int = Field(default=16_000, ge=1_000)
     #: function_calling works with every model that has tool use; json_schema needs structured-output support.
+    #: The anthropic provider always uses json_schema (Claude's native structured output).
     llm_structured_method: StructuredMethod = "function_calling"
     llm_strict_schema: bool = False
 
@@ -62,7 +76,9 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
-    @field_validator("laravel_api_url", "openrouter_base_url", "openai_base_url", "langfuse_base_url", mode="before")
+    @field_validator(
+        "laravel_api_url", "openrouter_base_url", "openai_base_url", "anthropic_base_url", "langfuse_base_url", mode="before"
+    )
     @classmethod
     def _strip_trailing_slash(cls, value: object) -> object:
         return value.rstrip("/") if isinstance(value, str) else value

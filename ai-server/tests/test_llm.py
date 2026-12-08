@@ -3,10 +3,12 @@
 import json
 
 import httpx
+import httpx2
 
 from app.config import Settings
 from app.generation.targets import registry
 from app.generation.validation import envelope_model, raw_items, validate_items
+from app.llm.anthropic import FALLBACK_BETA, AnthropicStructuredLLM
 from app.llm.factory import build_llm
 from app.llm.openai import OpenAIStructuredLLM
 from app.llm.openrouter import OpenRouterStructuredLLM
@@ -43,6 +45,28 @@ def chat_endpoint(message: dict, sent: list[dict]) -> httpx.AsyncClient:
         )
 
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+def messages_endpoint(content: list[dict], sent: list[httpx2.Request]) -> httpx2.AsyncClient:
+    """An Anthropic-style /v1/messages that answers with `content` blocks and records each request."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-opus-5-5",
+                "content": content,
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            },
+        )
+
+    return httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
 
 
 def tool_call(name: str, arguments: dict) -> dict:
@@ -101,8 +125,40 @@ async def test_text_that_is_not_json_yields_no_items():
     assert raw_items(output) == []
 
 
+async def test_anthropic_one_bad_item_does_not_fail_the_answer():
+    sent: list[httpx2.Request] = []
+    http = messages_endpoint([{"type": "text", "text": json.dumps(ANSWER)}], sent)
+    llm = AnthropicStructuredLLM(api_key="k", model="claude-opus-5-5", max_tokens=16_000, max_retries=0, http_client=http)
+
+    assert await keeps(llm) == ["true_false"]
+    body = json.loads(sent[0].content)
+    assert body["model"] == "claude-opus-5-5"
+    assert body["max_tokens"] == 16_000
+    assert body["output_config"]["format"]["type"] == "json_schema"
+    assert "tool_choice" not in body and "temperature" not in body
+    assert body["fallbacks"] == "default"
+    assert FALLBACK_BETA in sent[0].headers["anthropic-beta"]
+
+
+async def test_anthropic_effort_and_no_fallbacks():
+    sent: list[httpx2.Request] = []
+    http = messages_endpoint([{"type": "text", "text": json.dumps(ANSWER)}], sent)
+    llm = AnthropicStructuredLLM(
+        api_key="k", model="claude-opus-5-5", effort="high", fallbacks=False, max_retries=0, http_client=http
+    )
+
+    assert await keeps(llm) == ["true_false"]
+    body = json.loads(sent[0].content)
+    assert body["output_config"]["effort"] == "high"
+    assert "fallbacks" not in body
+    assert FALLBACK_BETA not in sent[0].headers.get("anthropic-beta", "")
+
+
 def test_factory_builds_the_configured_provider():
-    settings = Settings(_env_file=None, openrouter_api_key="k", openai_api_key="k")
+    settings = Settings(_env_file=None, openrouter_api_key="k", openai_api_key="k", anthropic_api_key="k")
     assert isinstance(build_llm(settings), OpenRouterStructuredLLM)
     assert build_llm(settings).model_name == "anthropic/claude-sonnet-4.5"
     assert isinstance(build_llm(settings.model_copy(update={"llm_provider": "openai"})), OpenAIStructuredLLM)
+    claude = build_llm(settings.model_copy(update={"llm_provider": "anthropic"}))
+    assert isinstance(claude, AnthropicStructuredLLM)
+    assert claude.model_name == "claude-opus-5-5"

@@ -148,6 +148,13 @@ services:
     <<: [*backend, *after-backend]
     command: ["php", "artisan", "deck:end-idle-sessions", "--loop", "--hours=3", "--every=600", "--max-runtime=3600"]
 
+  # Daily usage per BDREN member, sent to bdren.ai's admin Usage page every 15 minutes (today and yesterday).
+  # Idles when BDREN_PRODUCT_API_KEY is not set.
+  sso-usage-reporter:
+    logging: *logging
+    <<: [*backend, *after-backend]
+    command: ["php", "artisan", "sso:report-usage", "--loop", "--every=900", "--max-runtime=3600"]
+
   frontend:
     logging: *logging
     image: mindspear-prod-frontend

@@ -10,6 +10,7 @@ use App\Deck\Support\ProfanityFilter;
 use App\Models\Deck\Deck;
 use App\Models\Deck\DeckParticipant;
 use App\Models\Deck\DeckSession;
+use App\Modules\Sso\Services\PlanLimits;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,15 +18,21 @@ use Illuminate\Support\Facades\DB;
  * token, except a rejoin from the same device: when the request carries a
  * valid (unrevoked, unexpired) X-Participant-Token of this session, the
  * SAME participant comes back (left_at cleared, points, answers, name,
- * avatar and token unchanged) instead of a second row.
+ * avatar and token unchanged) instead of a second row. A new player is
+ * refused (429 plan_limit_reached) once the room holds as many players as
+ * the host's BDREN plan allows (`live_players`); a rejoin always gets in.
  */
 class ParticipantJoinService
 {
+    /** Namespace for pg_advisory_xact_lock(namespace, session_id) while counting players. */
+    private const LOCK_NAMESPACE = 7311;
+
     public function __construct(
         private readonly ParticipantTokenService $tokens,
         private readonly DeckBroadcaster $broadcaster,
         private readonly ProfanityFilter $profanity,
         private readonly ParticipantPresence $presence,
+        private readonly PlanLimits $plan,
     ) {}
 
     /**
@@ -47,8 +54,11 @@ class ParticipantJoinService
     public function join(DeckSession $session, string $displayName, string $emojiAvatar, string $joinCode, ?string $existingToken = null): array
     {
         $displayName = $this->profanity->mask($displayName);
+        // The host's plan caps the players in the room (`live_players`); read it before any lock.
+        $host = $session->deck?->owner;
+        $hostPlan = $host ? $this->plan->allowance($host) : null;
 
-        [$participant, $token, $session, $rejoined] = DB::transaction(function () use ($session, $displayName, $emojiAvatar, $joinCode, $existingToken) {
+        [$participant, $token, $session, $rejoined] = DB::transaction(function () use ($session, $displayName, $emojiAvatar, $joinCode, $existingToken, $host, $hostPlan) {
             // FOR SHARE: an `end` committing meanwhile either waits for this join
             // (and its token revocation then covers this participant) or is seen here.
             $locked = DeckSession::query()->whereKey($session->id)->sharedLock()->first();
@@ -64,6 +74,13 @@ class ParticipantJoinService
                 $this->presence->returned($locked, $existing);
 
                 return [$existing->setRelation('session', $locked), $existingToken, $locked, true];
+            }
+
+            if ($host && $hostPlan?->ceiling(PlanLimits::LIVE_PLAYERS) !== null) {
+                // One join at a time per session while counting, so two can't both take the last place.
+                DB::select('SELECT pg_advisory_xact_lock(?, ?)', [self::LOCK_NAMESPACE, $locked->id]);
+                $inRoom = DeckParticipant::query()->where('deck_session_id', $locked->id)->whereNull('left_at')->count();
+                $this->plan->checkCeiling($host, PlanLimits::LIVE_PLAYERS, $hostPlan, $inRoom);
             }
 
             $participant = new DeckParticipant([

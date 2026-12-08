@@ -25,6 +25,12 @@ class RateLimitError(AppError):
     status_code = 429
 
 
+class QuotaError(AppError):
+    """The person's BDREN plan has no AI generations left (the message says until when)."""
+
+    status_code = 429
+
+
 class ValidationError(AppError):
     status_code = 422
 

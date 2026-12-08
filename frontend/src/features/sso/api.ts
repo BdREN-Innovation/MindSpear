@@ -61,6 +61,40 @@ export interface SsoEntitlement {
 	reset_at: string | null;
 }
 
+export interface PlanWindow {
+	period: "daily" | "weekly" | "monthly" | "yearly" | "lifetime";
+	limit: number;
+	used: number | null;
+	remaining: number;
+	reset_at: string | null;
+}
+
+/** One of the BDREN plan's Mindspear limits (GET /sso/plan), for the window with the least left. */
+export interface PlanFeature {
+	feature: "ai_generations" | "document_imports" | "decks" | "storage_mb" | "live_players" | string;
+	/** null: the plan doesn't limit it. */
+	limit: number | null;
+	/** null: counted per live game (live_players). */
+	used: number | null;
+	remaining: number | null;
+	/** When the window ends (used-up features); null for ceilings. */
+	reset_at: string | null;
+	period: "daily" | "weekly" | "monthly" | "yearly" | "lifetime" | null;
+	/** Every window of the limit, longest first (AI generations: this month, then today). */
+	windows?: PlanWindow[];
+}
+
+export interface PlanUsage {
+	configured: boolean;
+	/** false: the plan couldn't be read (BDREN unreachable). */
+	known: boolean;
+	/** false: limits are only logged, not applied yet. */
+	enforced: boolean;
+	plan: string | null;
+	upgrade_url: string;
+	features: PlanFeature[];
+}
+
 export interface SsoEntitlements {
 	product: string;
 	features: SsoEntitlement[];
@@ -79,6 +113,7 @@ export const ssoApi = {
 	status: async () => data<SsoStatus>(await axiosInstance.get("/sso/status")),
 	unlink: async () => data<{ unlinked: boolean }>(await axiosInstance.delete("/sso/link")),
 	entitlements: async () => data<SsoEntitlements>(await axiosInstance.get("/sso/entitlements")),
+	plan: async () => data<PlanUsage>(await axiosInstance.get("/sso/plan")),
 };
 
 /** The backend's message for a failed SSO call, or a fallback. */

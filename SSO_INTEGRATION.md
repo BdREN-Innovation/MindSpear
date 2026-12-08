@@ -240,12 +240,35 @@ $result = app(EntitlementsClient::class)->metered($user, 'ai_requests', 1, funct
 
 If the BDREN API is down, both let the request through and log it (`SSO_ENTITLEMENTS_FAIL_OPEN=true`).
 
-**Nothing is metered yet.** AI generation runs in `ai-server/` (Python), which checks the user's token
-against Laravel's `/profile/show`. To meter `ai_requests`, the next step is a small Laravel endpoint that
-ai-server calls before and after each generation (reserve, then commit or release), or the
-`sso.entitlement:ai_requests` middleware on a Laravel route that fronts it. `storage_gb` could replace
-the My Files quota (`FileLibrary/Services/QuotaService::limitFor`) for linked users. Both are deliberate
-follow-ups, so limits can be tested first.
+### The BDREN plan's Mindspear limits (`PlanLimits`)
+
+The limits are set **per plan in the bdren.ai admin panel** (Configuration -> Packages), never in this
+repository. Mindspear reads a person's plan from `POST /entitlements/allowance/` (kept
+`BDREN_ALLOWANCE_CACHE_SECONDS`, and up to a day while bdren.ai is down) and counts use itself, over the
+windows bdren.ai returns. A feature the plan doesn't limit is unlimited.
+
+| Feature | Kind | Counted where |
+|---|---|---|
+| `ai_generations` | used up (daily / monthly ...) | `plan_usage_events`: ai-server calls `POST /api/v1/sso/plan/generations` before each run, then marks it done or cancels it |
+| `document_imports` | used up | Documents added to My Files (`files`, deleted ones included) |
+| `decks` | ceiling | Quizzes and quests kept (create, duplicate, copy from Discover) |
+| `storage_mb` | ceiling | My Files quota (`QuotaService::limitFor`); a Super Admin per-user quota still wins |
+| `live_players` | ceiling | Players in one live game, from the host's plan; a rejoin always gets in |
+
+People bdren.ai doesn't know (no linked identity, or never signed in there) get the Free plan from the
+public catalog. A refusal is 429 `plan_limit_reached` with a message that names the plan and when it renews.
+With `SSO_ENFORCE_ENTITLEMENTS=false` nothing is refused: each would-be refusal is logged as
+`plan_limits.would_refuse`. Nothing is limited while `BDREN_PRODUCT_API_KEY` is empty. The Profile panel shows
+the plan from `GET /api/v1/sso/plan`.
+
+### Usage reported to bdren.ai (`sso:report-usage`)
+
+The `sso-usage-reporter` service runs `php artisan sso:report-usage --loop` and every 15 minutes sends today's
+and yesterday's counts (Asia/Dhaka days) per linked user to `POST {BDREN_API_URL}/usage/daily/`. The tasks
+are `ai_generations`, `document_imports`, `decks` (created that day) and `live_players` (joined games the user
+hosted). bdren.ai replaces each member's day, so resending never double counts; backfill with
+`php artisan sso:report-usage --day=2026-12-01 --day=2026-12-02`. The bdren.ai admin Usage page shows it
+per institution (people on Free or a personal plan are not counted there). It idles without `BDREN_PRODUCT_API_KEY`.
 
 ---
 
@@ -301,9 +324,11 @@ Errors use the usual `{status:false, message, data:{code}}`.
 | `BDREN_API_URL` | `http://api.bdren.localhost:8080/api/v1` | Entitlement API |
 | `BDREN_PLATFORM_URL` | `http://bdren.localhost:8080` | BDREN website, for "activate" |
 | `BDREN_PRODUCT_SLUG` | `mindspear` | |
-| `BDREN_PRODUCT_API_KEY` | — | Server-side secret. Without it, limits show "not set up". |
-| `BDREN_FEATURES` | `ai_requests,storage_gb` | Shown on the Profile page |
-| `SSO_ENFORCE_ENTITLEMENTS` | `false` | `false` means limits are only logged |
+| `BDREN_PRODUCT_API_KEY` | — | Server-side secret (bdren.ai admin: Configuration -> Apps -> Mindspear -> Integration). Without it, no plan limits apply. |
+| `BDREN_FEATURES` | the five plan features | Only for the older `GET /api/v1/sso/entitlements` |
+| `SSO_ENFORCE_ENTITLEMENTS` | `false` | `false` means limits are only logged (`plan_limits.would_refuse`) |
+| `BDREN_ALLOWANCE_CACHE_SECONDS` | `300` | How long a person's plan is kept before asking bdren.ai again |
+| `BDREN_USAGE_TIMEZONE` | `Asia/Dhaka` | Calendar of the Free plan for people bdren.ai doesn't know |
 | `SSO_ENTITLEMENTS_FAIL_OPEN` | `true` | When BDREN is down, let requests through |
 | `SSO_HTTP_TIMEOUT`, `SSO_CLOCK_LEEWAY`, `SSO_STATE_TTL` | `10`, `60`, `600` | Seconds |
 
